@@ -1,4 +1,6 @@
 ﻿import { Controller, Get } from '@nestjs/common';
+import { lookup } from 'node:dns';
+import { createConnection } from 'node:net';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Controller('health')
@@ -26,5 +28,41 @@ export class HealthController {
       },
       time: new Date().toISOString(),
     };
+  }
+
+  // Temporary network diagnostic: exposes only host/port/IPs, never credentials.
+  @Get('network')
+  async network() {
+    try {
+      const url = new URL(process.env.DATABASE_URL || '');
+      const host = url.hostname;
+      const port = Number(url.port || 5432);
+      const addresses = await new Promise<string[]>((resolve, reject) => {
+        lookup(host, { all: true }, (err, result) => {
+          if (err) reject(err);
+          else resolve(result.map((a) => `${a.family}:${a.address}`));
+        });
+      });
+      const tcp = await new Promise<{ ok: boolean; local?: string; error?: string }>((resolve) => {
+        const socket = createConnection({ host, port });
+        const timer = setTimeout(() => {
+          socket.destroy();
+          resolve({ ok: false, error: 'timeout' });
+        }, 4000);
+        socket.once('connect', () => {
+          clearTimeout(timer);
+          const local = `${socket.localAddress}:${socket.localPort}`;
+          socket.destroy();
+          resolve({ ok: true, local });
+        });
+        socket.once('error', (error) => {
+          clearTimeout(timer);
+          resolve({ ok: false, error: error.message });
+        });
+      });
+      return { host, port, addresses, tcp, time: new Date().toISOString() };
+    } catch (error) {
+      return { error: (error as Error).message, time: new Date().toISOString() };
+    }
   }
 }
