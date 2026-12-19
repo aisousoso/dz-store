@@ -1,0 +1,39 @@
+﻿import { Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ProductsService } from './products.service.js';
+import { JwtAuthGuard, Roles, RolesGuard } from '../common/index.js';
+
+@Controller('admin/products')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'STAFF')
+export class AdminProductsController {
+  constructor(private products: ProductsService) {}
+
+  @Get()
+  list(@Query() query: any) {
+    return this.products.listAdmin(query);
+  }
+
+  @Get(':id')
+  async get(@Param('id') id: string) {
+    const p = await this.products.getById(id);
+    if (!p) throw new NotFoundException('Product not found');
+    return p;
+  }
+
+  @Post()
+  create(@Body() body: any) {
+    return this.products.create(body);
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() body: any) {
+    const p = await this.products.update(id, body);
+    if (!p) throw new NotFoundException('Product not found');
+    return p;
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.products.remove(id);
+  }
+}

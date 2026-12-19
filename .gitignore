@@ -1,0 +1,10 @@
+﻿# .gitignore
+node_modules/
+dist/
+.next/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+.DS_Store

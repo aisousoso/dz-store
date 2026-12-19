@@ -1,0 +1,260 @@
+﻿import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+export type ProductListQuery = {
+  q?: string;
+  category?: string;
+  published?: string;
+  active?: string;
+  page?: string;
+  limit?: string;
+};
+
+@Injectable()
+export class ProductsService {
+  constructor(private prisma: PrismaService) {}
+
+  private toDecimal(n: number | string) {
+    return new Prisma.Decimal(n);
+  }
+
+  slugify(input: string) {
+    return (
+      input
+        .toLowerCase()
+        .trim()
+        .replace(/['"]/g, '')
+        .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || `p-${Date.now()}`
+    );
+  }
+
+  computeSalePrice(cost: number, marginType: 'FIXED' | 'PERCENT', marginValue: number) {
+    if (marginType === 'PERCENT') return Math.round(cost * (1 + marginValue / 100));
+    return Math.round(cost + marginValue);
+  }
+
+  async listPublic(query: ProductListQuery) {
+    const page = Math.max(1, Number(query.page || 1));
+    const limit = Math.min(50, Math.max(1, Number(query.limit || 20)));
+    const where: Prisma.ProductWhereInput = {
+      isActive: true,
+      isPublished: true,
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q, mode: 'insensitive' } },
+              { description: { contains: query.q, mode: 'insensitive' } },
+              { sku: { contains: query.q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(query.category ? { category: { slug: query.category } } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
+  }
+
+  async listAdmin(query: ProductListQuery) {
+    const page = Math.max(1, Number(query.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit || 30)));
+    const where: Prisma.ProductWhereInput = {
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q, mode: 'insensitive' } },
+              { sku: { contains: query.q, mode: 'insensitive' } },
+              { supplierProductId: { contains: query.q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(query.published === 'true' ? { isPublished: true } : query.published === 'false' ? { isPublished: false } : {}),
+      ...(query.active === 'true' ? { isActive: true } : query.active === 'false' ? { isActive: false } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+        orderBy: { updatedAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
+  }
+
+  async getBySlug(slug: string) {
+    return this.prisma.product.findFirst({
+      where: { slug, isActive: true, isPublished: true },
+      include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+    });
+  }
+
+  async getById(id: string) {
+    return this.prisma.product.findUnique({
+      where: { id },
+      include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+    });
+  }
+
+  async create(data: any) {
+    const cost = Number(data.costPrice ?? 0);
+    const marginType = (data.marginType || 'FIXED') as 'FIXED' | 'PERCENT';
+    const marginValue = Number(data.marginValue ?? 0);
+    const sale = data.salePrice != null ? Number(data.salePrice) : this.computeSalePrice(cost, marginType, marginValue);
+    const slug = data.slug ? this.slugify(data.slug) : this.slugify(data.name);
+    return this.prisma.product.create({
+      data: {
+        name: data.name,
+        slug,
+        description: data.description || null,
+        sku: data.sku || null,
+        supplierSource: data.supplierSource || 'SAWA9LY',
+        supplierProductId: data.supplierProductId || null,
+        supplierSku: data.supplierSku || null,
+        supplierUrl: data.supplierUrl || null,
+        costPrice: this.toDecimal(cost),
+        salePrice: this.toDecimal(sale),
+        marginType,
+        marginValue: this.toDecimal(marginValue),
+        currency: data.currency || 'DZD',
+        stockQuantity: Number(data.stockQuantity ?? 0),
+        isActive: data.isActive ?? true,
+        isPublished: data.isPublished ?? false,
+        categoryId: data.categoryId || null,
+        images: data.images?.length
+          ? { create: data.images.map((url: string, i: number) => ({ url, sortOrder: i })) }
+          : undefined,
+      },
+      include: { images: true, category: true },
+    });
+  }
+
+  async update(id: string, data: any) {
+    const existing = await this.prisma.product.findUnique({ where: { id } });
+    if (!existing) return null;
+    const cost = data.costPrice != null ? Number(data.costPrice) : Number(existing.costPrice);
+    const marginType = (data.marginType || existing.marginType) as 'FIXED' | 'PERCENT';
+    const marginValue = data.marginValue != null ? Number(data.marginValue) : Number(existing.marginValue);
+    const sale =
+      data.salePrice != null
+        ? Number(data.salePrice)
+        : data.costPrice != null || data.marginType != null || data.marginValue != null
+          ? this.computeSalePrice(cost, marginType, marginValue)
+          : Number(existing.salePrice);
+
+    const patch: any = {
+      ...(data.name != null ? { name: data.name } : {}),
+      ...(data.slug != null ? { slug: this.slugify(data.slug) } : {}),
+      ...(data.description !== undefined ? { description: data.description || null } : {}),
+      ...(data.sku !== undefined ? { sku: data.sku || null } : {}),
+      ...(data.supplierProductId !== undefined ? { supplierProductId: data.supplierProductId || null } : {}),
+      ...(data.supplierSku !== undefined ? { supplierSku: data.supplierSku || null } : {}),
+      ...(data.supplierUrl !== undefined ? { supplierUrl: data.supplierUrl || null } : {}),
+      costPrice: this.toDecimal(cost),
+      salePrice: this.toDecimal(sale),
+      marginType,
+      marginValue: this.toDecimal(marginValue),
+      ...(data.stockQuantity != null ? { stockQuantity: Number(data.stockQuantity) } : {}),
+      ...(data.isActive != null ? { isActive: !!data.isActive } : {}),
+      ...(data.isPublished != null ? { isPublished: !!data.isPublished } : {}),
+      ...(data.categoryId !== undefined ? { categoryId: data.categoryId || null } : {}),
+    };
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      if (Array.isArray(data.images)) {
+        await tx.productImage.deleteMany({ where: { productId: id } });
+        if (data.images.length) {
+          await tx.productImage.createMany({
+            data: data.images.map((url: string, i: number) => ({ productId: id, url, sortOrder: i })),
+          });
+        }
+      }
+      return tx.product.update({
+        where: { id },
+        data: patch,
+        include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+      });
+    });
+    return result;
+  }
+
+  async remove(id: string) {
+    return this.prisma.product.delete({ where: { id } });
+  }
+
+  async upsertFromSupplier(
+    payload: {
+      supplierProductId: string;
+      name: string;
+      description?: string;
+      costPrice: number;
+      stockQuantity: number;
+      images?: string[];
+      supplierUrl?: string;
+      supplierSku?: string;
+      categoryName?: string;
+    },
+    defaultMargin: { type: 'FIXED' | 'PERCENT'; value: number },
+  ) {
+    const existing = await this.prisma.product.findFirst({
+      where: { supplierSource: 'SAWA9LY', supplierProductId: payload.supplierProductId },
+    });
+    if (existing) {
+      const sale = this.computeSalePrice(
+        payload.costPrice,
+        (existing.marginType as any) || defaultMargin.type,
+        Number(existing.marginValue) || defaultMargin.value,
+      );
+      return this.prisma.product.update({
+        where: { id: existing.id },
+        data: {
+          name: payload.name,
+          description: payload.description ?? existing.description,
+          costPrice: this.toDecimal(payload.costPrice),
+          salePrice: this.toDecimal(sale),
+          stockQuantity: payload.stockQuantity,
+          supplierUrl: payload.supplierUrl ?? existing.supplierUrl,
+          supplierSku: payload.supplierSku ?? existing.supplierSku,
+          lastSyncedAt: new Date(),
+          syncError: null,
+        },
+      });
+    }
+    const sale = this.computeSalePrice(payload.costPrice, defaultMargin.type, defaultMargin.value);
+    return this.prisma.product.create({
+      data: {
+        name: payload.name,
+        slug: this.slugify(`${payload.name}-${payload.supplierProductId}`),
+        description: payload.description || null,
+        supplierSource: 'SAWA9LY',
+        supplierProductId: payload.supplierProductId,
+        supplierSku: payload.supplierSku || null,
+        supplierUrl: payload.supplierUrl || null,
+        costPrice: this.toDecimal(payload.costPrice),
+        salePrice: this.toDecimal(sale),
+        marginType: defaultMargin.type,
+        marginValue: this.toDecimal(defaultMargin.value),
+        stockQuantity: payload.stockQuantity,
+        isActive: true,
+        isPublished: false, // admin must review/publish and set margin
+        lastSyncedAt: new Date(),
+        images: payload.images?.length
+          ? { create: payload.images.map((url, i) => ({ url, sortOrder: i })) }
+          : undefined,
+      },
+    });
+  }
+}
