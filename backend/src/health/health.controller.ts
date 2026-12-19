@@ -33,8 +33,11 @@ export class HealthController {
   // Temporary network diagnostic: exposes only host/port/IPs, never credentials.
   @Get('network')
   async network() {
+    const raw = process.env.DATABASE_URL || '';
+    const { createHash } = await import('node:crypto');
+    const fingerprint = createHash('sha256').update(raw).digest('hex').slice(0, 16);
     try {
-      const url = new URL(process.env.DATABASE_URL || '');
+      const url = new URL(raw);
       const host = url.hostname;
       const port = Number(url.port || 5432);
       const addresses = await new Promise<string[]>((resolve, reject) => {
@@ -60,9 +63,9 @@ export class HealthController {
           resolve({ ok: false, error: error.message });
         });
       });
-      return { host, port, addresses, tcp, time: new Date().toISOString() };
+      return { host, port, addresses, tcp, len: raw.length, fingerprint, time: new Date().toISOString() };
     } catch (error) {
-      return { error: (error as Error).message, time: new Date().toISOString() };
+      return { error: (error as Error).message, len: raw.length, fingerprint, time: new Date().toISOString() };
     }
   }
 }
