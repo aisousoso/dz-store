@@ -1,8 +1,8 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { LayoutDashboard, Package, ShoppingCart, RefreshCw, MessageSquare, LogOut } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, RefreshCw, MessageSquare, LogOut, TrendingUp, Truck } from 'lucide-react';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -23,12 +23,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.push('/admin/login'); };
-  if (!ready) return <div className="min-h-screen flex items-center justify-center text-slate-500">جارِ التحقق...</div>;
+  if (!ready) return <div className="min-h-screen flex items-center justify-center text-slate-500">جاري التحقق...</div>;
 
   const nav = [
     { href: '/admin', label: 'لوحة التحكم', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'الطلبات', icon: ShoppingCart },
     { href: '/admin/products', label: 'المنتجات', icon: Package },
+    { href: '/admin/pricing', label: 'محرك التسعير', icon: TrendingUp },
+    { href: '/admin/shipping', label: 'أسعار التوصيل', icon: Truck },
     { href: '/admin/sync', label: 'المزامنة والمورد', icon: RefreshCw },
     { href: '/admin/messages', label: 'الرسائل والسجل', icon: MessageSquare },
   ];
@@ -37,7 +39,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-slate-100">
       <div className="flex">
         <aside className="w-64 min-h-screen bg-slate-900 text-slate-100 p-4 hidden md:block">
-          <div className="font-extrabold text-lg mb-1">لوحة الإدارة</div>
+          <div className="font-extrabold text-lg mb-1">DZ Store</div>
           <div className="text-xs text-slate-400 mb-6">{user?.name} ({user?.role})</div>
           <nav className="space-y-1">
             {nav.map((n) => {
@@ -53,10 +55,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="mt-4 block text-xs text-slate-400 hover:text-white">العودة للمتجر</Link>
         </aside>
         <div className="flex-1 min-w-0">
-          <div className="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between">
-            <span className="font-bold">لوحة الإدارة</span>
-            <div className="flex gap-3 text-xs">
-              <Link href="/admin">الرئيسية</Link><Link href="/admin/orders">الطلبات</Link><Link href="/admin/products">المنتجات</Link>
+          <div className="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between gap-2">
+            <span className="font-bold">DZ Store</span>
+            <div className="flex gap-3 text-xs overflow-auto">
+              <Link href="/admin">الرئيسية</Link><Link href="/admin/orders">الطلبات</Link><Link href="/admin/products">المنتجات</Link><Link href="/admin/shipping">التوصيل</Link>
             </div>
           </div>
           <main className="p-4 md:p-6">{children}</main>

@@ -1,0 +1,160 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { AdminShell } from '@/components/admin-shell';
+import { api, formatDzd } from '@/lib/api';
+import { CATEGORIES } from '@/lib/dz';
+import { Save, RefreshCw, Search } from 'lucide-react';
+
+type ProductRow = {
+  id: string;
+  name: string;
+  sku?: string | null;
+  categoryId?: string | null;
+  category?: { slug?: string; name?: string } | null;
+  costPrice: number | string;
+  salePrice: number | string;
+  stockQuantity: number;
+  isActive: boolean;
+  isPublished: boolean;
+};
+
+const asNumber = (value: number | string | null | undefined) => Number(value ?? 0);
+
+export default function AdminProductsPage() {
+  const [rows, setRows] = useState<ProductRow[]>([]);
+  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState('');
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api<{ items: ProductRow[] }>('/admin/products?limit=100');
+      setRows(Array.isArray(response.items) ? response.items : []);
+    } catch (e: any) {
+      setError(e.message || 'تعذر تحميل المنتجات من الخادم.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const filtered = useMemo(() => rows.filter((product) => {
+    const matchesText = !q.trim() || `${product.name} ${product.sku || ''}`.toLowerCase().includes(q.trim().toLowerCase());
+    const productCategory = product.category?.slug || product.categoryId || '';
+    return matchesText && (!category || productCategory === category || product.categoryId === category);
+  }), [rows, q, category]);
+
+  const update = (id: string, patch: Partial<ProductRow>) => {
+    setRows((current) => current.map((product) => product.id === id ? { ...product, ...patch } : product));
+  };
+
+  const save = async (product: ProductRow) => {
+    const costPrice = asNumber(product.costPrice);
+    const salePrice = asNumber(product.salePrice);
+    if (salePrice <= costPrice) {
+      setError(`سعر بيع «${product.name}» يجب أن يكون أعلى من سعر التكلفة.`);
+      return;
+    }
+    setSavingId(product.id);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await api<ProductRow>(`/admin/products/${product.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          costPrice,
+          salePrice,
+          stockQuantity: Math.max(0, Math.round(asNumber(product.stockQuantity))),
+          isActive: product.isActive,
+          isPublished: product.isPublished,
+        }),
+      });
+      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated } : row));
+      setMessage(`تم حفظ «${product.name}» في قاعدة البيانات.`);
+    } catch (e: any) {
+      setError(e.message || 'تعذر حفظ المنتج.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const categories = CATEGORIES.filter((item) => rows.some((product) => product.category?.slug === item.slug || product.categoryId === item.id));
+
+  return (
+    <AdminShell>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">إدارة المنتجات والأسعار</h1>
+          <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية، ولا تُعرض منتجات تجريبية.</p>
+        </div>
+        <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}>
+          <RefreshCw className="size-4" /> تحديث
+        </button>
+      </div>
+
+      {error && <div className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+      {message && <div className="card mb-4 border-green-200 bg-green-50 p-4 text-sm text-green-800">{message}</div>}
+
+      <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row">
+        <div className="relative md:max-w-xs md:flex-1">
+          <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <input className="input pr-9" placeholder="ابحث بالاسم أو الرمز..." value={q} onChange={(event) => setQ(event.target.value)} />
+        </div>
+        <select className="input md:max-w-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="">كل الفئات</option>
+          {categories.map((item) => <option key={item.id} value={item.slug}>{item.nameAr}</option>)}
+        </select>
+      </div>
+
+      <div className="card overflow-auto">
+        <table className="min-w-[900px] w-full text-sm">
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              <th className="p-3 text-right">المنتج</th>
+              <th className="p-3 text-right">التكلفة (دج)</th>
+              <th className="p-3 text-right">سعر البيع (دج)</th>
+              <th className="p-3 text-right">الربح</th>
+              <th className="p-3 text-right">المخزون</th>
+              <th className="p-3 text-right">النشر</th>
+              <th className="p-3 text-right">حفظ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((product) => {
+              const cost = asNumber(product.costPrice);
+              const sale = asNumber(product.salePrice);
+              return (
+                <tr key={product.id} className="border-t border-slate-100">
+                  <td className="p-3">
+                    <div className="font-medium">{product.name}</div>
+                    {product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}
+                  </td>
+                  <td className="p-3"><input aria-label={`تكلفة ${product.name}`} className="input w-28 py-1.5" type="number" min="0" value={product.costPrice} onChange={(event) => update(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3"><input aria-label={`سعر بيع ${product.name}`} className="input w-32 py-1.5" type="number" min="1" value={product.salePrice} onChange={(event) => update(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
+                  <td className="p-3"><input aria-label={`مخزون ${product.name}`} className="input w-24 py-1.5" type="number" min="0" value={product.stockQuantity} onChange={(event) => update(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3">
+                    <label className="flex items-center gap-2 whitespace-nowrap">
+                      <input type="checkbox" checked={product.isPublished} onChange={(event) => update(product.id, { isPublished: event.target.checked })} />
+                      {product.isPublished ? 'منشور' : 'مسودة'}
+                    </label>
+                  </td>
+                  <td className="p-3"><button className="btn btn-primary gap-1 px-3 py-2" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? 'يحفظ...' : 'حفظ'}</button></td>
+                </tr>
+              );
+            })}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>لا توجد منتجات في قاعدة البيانات بعد. أضفها من مزامنة API الرسمية أو أنشئها عبر واجهة الإدارة المتصلة بالخادم.</td></tr>}
+            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>جارٍ تحميل المنتجات...</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </AdminShell>
+  );
+}
