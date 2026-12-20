@@ -7,8 +7,15 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(helmet());
+  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (!allowedOrigins.includes('https://dz-store-algerie.vercel.app')) {
+    allowedOrigins.push('https://dz-store-algerie.vercel.app');
+  }
   app.enableCors({
-    origin: process.env.FRONTEND_URL?.split(',') || ['http://localhost:3000'],
+    origin: allowedOrigins,
     credentials: true,
   });
   app.setGlobalPrefix('api');
