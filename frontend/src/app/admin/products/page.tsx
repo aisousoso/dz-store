@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
 import { CATEGORIES } from '@/lib/dz';
-import { Save, RefreshCw, Search } from 'lucide-react';
+import { Save, RefreshCw, Search, Copy, ExternalLink } from 'lucide-react';
 
 type ProductRow = {
   id: string;
   name: string;
+  slug?: string | null;
   sku?: string | null;
   categoryId?: string | null;
   category?: { slug?: string; name?: string } | null;
@@ -19,6 +20,8 @@ type ProductRow = {
   isPublished: boolean;
 };
 
+type MarketingSettings = { storeUrl: string; facebookPage: string; instagram: string; tiktok: string; adsLibraryQuery: string; };
+const DEFAULT_MARKETING: MarketingSettings = { storeUrl: 'https://dz-store-algerie.vercel.app', facebookPage: '', instagram: '', tiktok: '', adsLibraryQuery: '' };
 const asNumber = (value: number | string | null | undefined) => Number(value ?? 0);
 
 export default function AdminProductsPage() {
@@ -29,18 +32,21 @@ export default function AdminProductsPage() {
   const [savingId, setSavingId] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [promoProductId, setPromoProductId] = useState('');
+  const [marketing, setMarketing] = useState<MarketingSettings>(DEFAULT_MARKETING);
 
   const load = async () => {
-    setLoading(true);
-    setError('');
+    setLoading(true); setError('');
     try {
-      const response = await api<{ items: ProductRow[] }>('/admin/products?limit=100');
+      const [response, settings] = await Promise.all([
+        api<{ items: ProductRow[] }>('/admin/products?limit=100'),
+        api<Array<{ key: string; value: any }>>('/admin/settings').catch(() => []),
+      ]);
       setRows(Array.isArray(response.items) ? response.items : []);
-    } catch (e: any) {
-      setError(e.message || 'تعذر تحميل المنتجات من الخادم.');
-    } finally {
-      setLoading(false);
-    }
+      const m = (settings || []).find((s) => s.key === 'marketing.socials');
+      if (m?.value && typeof m.value === 'object') setMarketing((prev) => ({ ...prev, ...m.value }));
+    } catch (e: any) { setError(e.message || '???? ????? ???????? ?? ??????.'); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => { void load(); }, []);
@@ -51,52 +57,43 @@ export default function AdminProductsPage() {
     return matchesText && (!category || productCategory === category || product.categoryId === category);
   }), [rows, q, category]);
 
-  const update = (id: string, patch: Partial<ProductRow>) => {
-    setRows((current) => current.map((product) => product.id === id ? { ...product, ...patch } : product));
-  };
+  const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((current) => current.map((product) => product.id === id ? { ...product, ...patch } : product));
 
   const save = async (product: ProductRow) => {
     const costPrice = asNumber(product.costPrice);
     const salePrice = asNumber(product.salePrice);
-    if (salePrice <= costPrice) {
-      setError(`سعر بيع «${product.name}» يجب أن يكون أعلى من سعر التكلفة.`);
-      return;
-    }
-    setSavingId(product.id);
-    setError('');
-    setMessage('');
+    if (salePrice <= costPrice) { setError(`??? ??? "${product.name}" ??? ?? ???? ???? ?? ??? ???????.`); return; }
+    setSavingId(product.id); setError(''); setMessage('');
     try {
       const updated = await api<ProductRow>(`/admin/products/${product.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          costPrice,
-          salePrice,
-          stockQuantity: Math.max(0, Math.round(asNumber(product.stockQuantity))),
-          isActive: product.isActive,
-          isPublished: product.isPublished,
-        }),
+        body: JSON.stringify({ costPrice, salePrice, stockQuantity: Math.max(0, Math.round(asNumber(product.stockQuantity))), isActive: product.isActive, isPublished: product.isPublished }),
       });
       setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated } : row));
-      setMessage(`تم حفظ «${product.name}» في قاعدة البيانات.`);
-    } catch (e: any) {
-      setError(e.message || 'تعذر حفظ المنتج.');
-    } finally {
-      setSavingId('');
-    }
+      setMessage(`?? ??? "${product.name}" ?? ????? ????????.`);
+    } catch (e: any) { setError(e.message || '???? ??? ??????.'); }
+    finally { setSavingId(''); }
   };
 
   const categories = CATEGORIES.filter((item) => rows.some((product) => product.category?.slug === item.slug || product.categoryId === item.id));
+  const promoProduct = rows.find((p) => p.id === promoProductId) || null;
+  const storeBase = (marketing.storeUrl || 'https://dz-store-algerie.vercel.app').replace(/\/$/, '');
+  const productLink = (p: ProductRow | null) => (p?.slug ? `${storeBase}/products/${p.slug}` : storeBase);
+  const promoCaption = promoProduct
+    ? `?? ${promoProduct.name}\n?????: ${formatDzd(asNumber(promoProduct.salePrice))}\n???? ???? ?????? ??? ???????? ??\n??????: ${productLink(promoProduct)}\n#??????? #???? #DZStore #COD`
+    : '???? ?????? ???? ?? ?????? ????.';
+
+  const copyText = async (text: string) => { try { await navigator.clipboard.writeText(text); setMessage('?? ?????.'); } catch { setError('???? ????? ?? ???????.'); } };
+  const openLink = (url: string) => { if (!url) return; window.open(/^https?:\/\//i.test(url) ? url : `https://${url}`, '_blank', 'noopener,noreferrer'); };
 
   return (
     <AdminShell>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold">إدارة المنتجات والأسعار</h1>
-          <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية، ولا تُعرض منتجات تجريبية.</p>
+          <h1 className="text-2xl font-extrabold">????? ???????? ????????</h1>
+          <p className="mt-1 text-sm text-slate-600">????????? ????? ?? ????? ???????? ???????? ??? ????? ?????? ???????.</p>
         </div>
-        <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className="size-4" /> تحديث
-        </button>
+        <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> ?????</button>
       </div>
 
       {error && <div className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
@@ -105,10 +102,10 @@ export default function AdminProductsPage() {
       <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row">
         <div className="relative md:max-w-xs md:flex-1">
           <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input className="input pr-9" placeholder="ابحث بالاسم أو الرمز..." value={q} onChange={(event) => setQ(event.target.value)} />
+          <input className="input pr-9" placeholder="???? ?????? ?? ?????..." value={q} onChange={(event) => setQ(event.target.value)} />
         </div>
         <select className="input md:max-w-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="">كل الفئات</option>
+          <option value="">?? ??????</option>
           {categories.map((item) => <option key={item.id} value={item.slug}>{item.nameAr}</option>)}
         </select>
       </div>
@@ -117,13 +114,7 @@ export default function AdminProductsPage() {
         <table className="min-w-[900px] w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="p-3 text-right">المنتج</th>
-              <th className="p-3 text-right">التكلفة (دج)</th>
-              <th className="p-3 text-right">سعر البيع (دج)</th>
-              <th className="p-3 text-right">الربح</th>
-              <th className="p-3 text-right">المخزون</th>
-              <th className="p-3 text-right">النشر</th>
-              <th className="p-3 text-right">حفظ</th>
+              <th className="p-3 text-right">??????</th><th className="p-3 text-right">??????? (??)</th><th className="p-3 text-right">??? ????? (??)</th><th className="p-3 text-right">?????</th><th className="p-3 text-right">???????</th><th className="p-3 text-right">?????</th><th className="p-3 text-right">???</th>
             </tr>
           </thead>
           <tbody>
@@ -132,28 +123,49 @@ export default function AdminProductsPage() {
               const sale = asNumber(product.salePrice);
               return (
                 <tr key={product.id} className="border-t border-slate-100">
-                  <td className="p-3">
-                    <div className="font-medium">{product.name}</div>
-                    {product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}
-                  </td>
-                  <td className="p-3"><input aria-label={`تكلفة ${product.name}`} className="input w-28 py-1.5" type="number" min="0" value={product.costPrice} onChange={(event) => update(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
-                  <td className="p-3"><input aria-label={`سعر بيع ${product.name}`} className="input w-32 py-1.5" type="number" min="1" value={product.salePrice} onChange={(event) => update(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3"><div className="font-medium">{product.name}</div>{product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}</td>
+                  <td className="p-3"><input aria-label={`????? ${product.name}`} className="input w-28 py-1.5" type="number" min="0" value={product.costPrice} onChange={(event) => updateRow(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3"><input aria-label={`??? ??? ${product.name}`} className="input w-32 py-1.5" type="number" min="1" value={product.salePrice} onChange={(event) => updateRow(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
                   <td className="p-3"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
-                  <td className="p-3"><input aria-label={`مخزون ${product.name}`} className="input w-24 py-1.5" type="number" min="0" value={product.stockQuantity} onChange={(event) => update(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
-                  <td className="p-3">
-                    <label className="flex items-center gap-2 whitespace-nowrap">
-                      <input type="checkbox" checked={product.isPublished} onChange={(event) => update(product.id, { isPublished: event.target.checked })} />
-                      {product.isPublished ? 'منشور' : 'مسودة'}
-                    </label>
-                  </td>
-                  <td className="p-3"><button className="btn btn-primary gap-1 px-3 py-2" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? 'يحفظ...' : 'حفظ'}</button></td>
+                  <td className="p-3"><input aria-label={`????? ${product.name}`} className="input w-24 py-1.5" type="number" min="0" value={product.stockQuantity} onChange={(event) => updateRow(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
+                  <td className="p-3"><label className="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={product.isPublished} onChange={(event) => updateRow(product.id, { isPublished: event.target.checked })} />{product.isPublished ? '?????' : '?????'}</label></td>
+                  <td className="p-3"><button className="btn btn-primary gap-1 px-3 py-2" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? '????...' : '???'}</button></td>
                 </tr>
               );
             })}
-            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>لا توجد منتجات في قاعدة البيانات بعد. أضفها من مزامنة API الرسمية أو أنشئها عبر واجهة الإدارة المتصلة بالخادم.</td></tr>}
-            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>جارٍ تحميل المنتجات...</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>?? ???? ?????? ?? ????? ???????? ???. ????? ?? ?????? API ??????? ?? ?????? ??? ????? ??????? ??????? ???????.</td></tr>}
+            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>???? ????? ????????...</td></tr>}
           </tbody>
         </table>
+      </div>
+
+      <div className="card mt-6 p-5">
+        <div className="mb-4">
+          <h2 className="font-bold">????? ?????? ???? ??????</h2>
+          <p className="text-sm text-slate-600">???? ?????? ?? ???? ???? ?? ???? ?????? ?????? Ads Library/TikTok. ????? ??? ?????? ???.</p>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          <label className="block text-sm"><span className="text-slate-600">??????</span>
+            <select className="input mt-1" value={promoProductId} onChange={(e) => setPromoProductId(e.target.value)}>
+              <option value="">???? ??????...</option>
+              {rows.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm"><span className="text-slate-600">???? ?????? / ??????</span>
+            <input className="input mt-1" dir="ltr" value={marketing.storeUrl} onChange={(e) => setMarketing((m) => ({ ...m, storeUrl: e.target.value }))} placeholder="https://dz-store-algerie.vercel.app" />
+          </label>
+        </div>
+        <textarea className="input mt-4 min-h-[170px]" value={promoCaption} readOnly />
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button type="button" className="btn btn-outline gap-2" onClick={() => copyText(promoCaption)} disabled={!promoProductId}><Copy className="size-4" /> ??? ?? ???????</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => copyText(productLink(promoProduct))} disabled={!promoProduct}><Copy className="size-4" /> ??? ???? ??????</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => openLink(marketing.facebookPage)} disabled={!marketing.facebookPage}><ExternalLink className="size-4" /> ??? ??????</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => openLink(marketing.instagram)} disabled={!marketing.instagram}><ExternalLink className="size-4" /> ??? ????????</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => openLink(marketing.tiktok || 'https://www.tiktok.com/upload')}><ExternalLink className="size-4" /> ???/??? TikTok</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => openLink(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DZ&media_type=all&q=${encodeURIComponent(marketing.adsLibraryQuery || promoProduct?.name || 'ecommerce')}&search_type=keyword_unordered`)}><ExternalLink className="size-4" /> ??? Ads Library</button>
+          <button type="button" className="btn btn-outline gap-2" onClick={() => openLink('https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en?region=DZ')}><ExternalLink className="size-4" /> TikTok Creative Center</button>
+        </div>
+        <p className="text-xs text-slate-500 mt-3">????? ???????? ????? ?? ???? ???????? ??????????. ?? ???? ??? ??????.</p>
       </div>
     </AdminShell>
   );
