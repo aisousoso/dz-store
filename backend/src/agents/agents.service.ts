@@ -114,6 +114,12 @@ export class AgentsService implements OnModuleInit, OnModuleDestroy {
           enabled: rules.enabled && rules.reports.enabled,
           duty: 'ينتج تقرير تشغيل يومي من قاعدة البيانات ويحفظه مع تنبيهات المخزون والطلبات المعلّقة.',
         },
+        {
+          key: 'supplier',
+          label: 'مزامنة المورد',
+          enabled: false,
+          duty: 'معطّل حتى تتوفر واجهة API رسمية ومفاتيح معتمدة من Sawa9ly؛ لا scraping ولا إرسال تلقائي، وأي إرسال يبقى إجراءً إدارياً منفصلاً.',
+        },
       ],
       rules,
       lastRun: lastRunRow?.value ?? null,
