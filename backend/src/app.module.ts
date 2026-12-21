@@ -15,6 +15,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AgentsModule } from './agents/agents.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { HealthModule } from './health/health.module.js';
     ReportsModule,
     SettingsModule,
     HealthModule,
+    AgentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

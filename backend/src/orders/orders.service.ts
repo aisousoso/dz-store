@@ -225,6 +225,39 @@ export class OrdersService {
     return updated;
   }
 
+  /**
+   * Agent-initiated approval. It intentionally does NOT set approvedById/approvedAt
+   * to a human user: the deterministic agent is not a human approver. It only moves
+   * the order to APPROVED and queues supplier dispatch for a later authorized actor.
+   */
+  async autoApproveFromAgent(id: string, note: string) {
+    const order = await this.prisma.order.findUnique({ where: { id } });
+    if (!order) throw new NotFoundException('الطلب غير موجود');
+    if (order.status !== 'PENDING_REVIEW') {
+      return { skipped: true, reason: `الحالة الحالية ${order.status} ليست قيد المراجعة`, order };
+    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.order.update({
+        where: { id },
+        data: { status: 'APPROVED', supplierDispatchStatus: 'PENDING_APPROVAL' },
+        include: { items: true },
+      });
+      await tx.orderStatusHistory.create({
+        data: { orderId: id, fromStatus: order.status, toStatus: 'APPROVED', note, actorId: null },
+      });
+      return u;
+    });
+    await this.audit.log({
+      actorId: null,
+      action: 'ORDER_AUTO_APPROVED_BY_AGENT',
+      entityType: 'Order',
+      entityId: id,
+      before: { status: order.status, supplierDispatchStatus: order.supplierDispatchStatus },
+      after: { status: updated.status, supplierDispatchStatus: updated.supplierDispatchStatus },
+    });
+    return { skipped: false, order: updated };
+  }
+
   async markDispatchResult(id: string, result: { ok: boolean; supplierOrderId?: string; error?: string; actorId?: string }) {
     const order = await this.prisma.order.findUnique({ where: { id } });
     if (!order) throw new NotFoundException('Order not found');

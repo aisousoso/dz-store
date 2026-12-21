@@ -9,8 +9,8 @@ services:
     region: frankfurt
     plan: free
     rootDir: backend
-    buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm run start:prod
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npm run start:prod
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -25,9 +25,11 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      # Temporary value: replace with the real Vercel URL after deploying the frontend.
       - key: FRONTEND_URL
-        value: http://localhost:3000
+        value: https://dz-store-algerie.vercel.app
+      # Deterministic in-backend agents; no LLM key and no supplier dispatch.
+      - key: AGENTS_AUTORUN
+        value: "true"
       # No official Sawa9ly API is confirmed yet -> keep disabled (OFFICIAL_API_ONLY).
       - key: SAWA9LY_ENABLED
         value: "false"
