@@ -24,15 +24,14 @@ export default function ProductsClient() {
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState('featured');
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
   const add = useCart((s) => s.add);
 
-  const load = async (nextPage = 1, append = false) => {
-    if (append) setLoadingMore(true); else setLoading(true);
+  const load = async (nextPage = 1) => {
+    setLoading(true);
     setError('');
     try {
       if (DEMO_MODE) {
@@ -49,21 +48,20 @@ export default function ProductsClient() {
         const data = await api<{ items: Product[]; total?: number; pages?: number; page?: number }>(`/products?${params.toString()}`);
         let list = data.items || [];
         if (category) list = list.filter((p: any) => p.categoryId === category || p.category?.slug === category);
-        setProducts((prev) => append ? [...prev, ...list] : list);
+        setProducts(list);
         setTotal(Number(data.total || list.length));
         setPages(Number(data.pages || 1));
         setPage(Number(data.page || nextPage));
       }
     } catch {
-      if (!append) setProducts([]);
+      setProducts([]);
       setError('تعذر الاتصال بالخادم حالياً. لا يتم عرض منتجات تجريبية في المتجر.');
     } finally {
       setLoading(false);
-      setLoadingMore(false);
     }
   };
 
-  useEffect(() => { void load(1, false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [category]);
+  useEffect(() => { void load(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [category]);
 
   useEffect(() => {
     if (DEMO_MODE) return;
@@ -91,7 +89,7 @@ export default function ProductsClient() {
           <h1 className="text-3xl font-extrabold text-slate-900">المنتجات</h1>
           <p className="text-slate-600 mt-1">تسوّق بسهولة مع الدفع عند الاستلام والتوصيل لكل الولايات.</p>
         </div>
-        <form className="flex gap-2 w-full lg:w-[420px]" onSubmit={(e) => { e.preventDefault(); void load(1, false); }}>
+        <form className="flex gap-2 w-full lg:w-[420px]" onSubmit={(e) => { e.preventDefault(); void load(1); }}>
           <div className="relative flex-1">
             <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className="input pr-9" placeholder="ابحث عن منتج..." value={q} onChange={(e) => setQ(e.target.value)} />
@@ -137,7 +135,7 @@ export default function ProductsClient() {
       ) : (
         <>
           <div className="flex items-center justify-between gap-3 mb-4 text-sm text-slate-600">
-            <span>عرض {filtered.length} من {total || filtered.length} منتج</span>
+            <span>{total > 0 ? `عرض ${(page - 1) * 24 + 1}–${Math.min((page - 1) * 24 + filtered.length, total)} من ${total} منتج` : `عرض ${filtered.length} منتج`}</span>
             {pages > 1 && <span>صفحة {page} / {pages}</span>}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -175,11 +173,29 @@ export default function ProductsClient() {
               );
             })}
           </div>
-          {page < pages && (
-            <div className="mt-8 flex justify-center">
-              <button className="btn btn-outline px-8" disabled={loadingMore} onClick={() => void load(page + 1, true)}>
-                {loadingMore ? 'جارٍ التحميل...' : `عرض المزيد (${total - products.length} متبقٍ)`}
-              </button>
+          {pages > 1 && (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+              <button className="btn btn-outline px-4" disabled={page <= 1 || loading} onClick={() => { void load(page - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>السابق</button>
+              {Array.from({ length: pages }, (_, i) => i + 1)
+                .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1)
+                .reduce<(number | string)[]>((acc, n, idx, arr) => {
+                  if (idx > 0 && n - (arr[idx - 1] as number) > 1) acc.push('...');
+                  acc.push(n);
+                  return acc;
+                }, [])
+                .map((n, idx) => typeof n === 'string' ? (
+                  <span key={`dots-${idx}`} className="px-2 text-slate-400">…</span>
+                ) : (
+                  <button
+                    key={n}
+                    className={`min-w-10 h-10 rounded-xl border text-sm font-medium ${n === page ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 hover:bg-slate-50'}`}
+                    disabled={loading}
+                    onClick={() => { void load(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              <button className="btn btn-outline px-4" disabled={page >= pages || loading} onClick={() => { void load(page + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>التالي</button>
             </div>
           )}
         </>
