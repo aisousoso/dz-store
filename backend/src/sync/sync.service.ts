@@ -353,12 +353,15 @@ export class SyncService {
           const name = extractName(row) || existing?.name || '';
           if (!name) throw new Error('??? ?????? ?????');
           const fallbackPrice = extractPrice(row);
-          const finalCost = cost ?? (existing ? Number(existing.costPrice) : (fallbackPrice ?? null));
+          // If the file provides only a generic displayed price (Sawa9ly table export),
+          // treat it as the current selling price and keep cost=sale until admin sets real cost/margin.
+          const genericOnly = cost == null && sale == null && fallbackPrice != null;
+          const finalCost = cost ?? (existing ? Number(existing.costPrice) : (genericOnly ? fallbackPrice : (fallbackPrice ?? null)));
           if (!existing && finalCost == null && sale == null && fallbackPrice == null) {
             throw new Error('???? ??? ??????? ?? ??? ????? ?????? ??????');
           }
           const resolvedCost = finalCost ?? 0;
-          let finalSale = sale;
+          let finalSale = sale ?? (genericOnly ? fallbackPrice : null);
           let note = '';
           if (finalSale == null) {
             finalSale = this.products.computeSalePrice(
@@ -366,9 +369,11 @@ export class SyncService {
               'PERCENT',
               existing ? Number(existing.marginValue) || marginPct : marginPct,
             );
-          } else if (finalSale <= resolvedCost) {
+          } else if (finalSale < resolvedCost) {
             finalSale = this.products.computeSalePrice(resolvedCost, 'PERCENT', marginPct);
             note = '?? ????? ??? ????? ???? ??? ??? ?? ???????? ???? ???? ?????.';
+          } else if (genericOnly && !existing) {
+            note = '?? ??????? ????? ?????? ??????/??? ?????? ???? ???? ????? ??? ?????.';
           }
           const finalStock = stock != null ? Math.max(0, Math.round(stock)) : (existing?.stockQuantity ?? 0);
           const baseData = {
