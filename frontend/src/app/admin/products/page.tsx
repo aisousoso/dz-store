@@ -45,12 +45,23 @@ export default function AdminProductsPage() {
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const [response, settings, cats] = await Promise.all([
-        api<{ items: ProductRow[] }>('/admin/products?limit=100'),
+      const [settings, cats] = await Promise.all([
         api<Array<{ key: string; value: any }>>('/admin/settings').catch(() => []),
         api<Category[]>('/admin/categories').catch(() => []),
       ]);
-      setRows(Array.isArray(response.items) ? response.items : []);
+      // Load all products (backend caps limit at 100 per page).
+      const all: ProductRow[] = [];
+      let page = 1;
+      let pages = 1;
+      while (page <= pages) {
+        const response = await api<{ items: ProductRow[]; pages?: number }>(`/admin/products?limit=100&page=${page}`);
+        const items = Array.isArray(response.items) ? response.items : [];
+        all.push(...items);
+        pages = Number(response.pages || 1);
+        page += 1;
+        if (items.length === 0) break;
+      }
+      setRows(all);
       setCategories(Array.isArray(cats) ? cats : []);
       const m = (settings || []).find((s) => s.key === 'marketing.socials');
       if (m?.value && typeof m.value === 'object') setMarketing((prev) => ({ ...prev, ...m.value }));
