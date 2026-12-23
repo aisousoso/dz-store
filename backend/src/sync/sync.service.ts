@@ -435,7 +435,7 @@ export class SyncService {
             const saved = await this.prisma.product.create({
               data: {
                 ...baseData,
-                slug: this.products.slugify(`${name}-${sid}`),
+                slug: `${this.products.slugify(name).slice(0, 60).replace(/-+$/, '')}-${sid}`.slice(0, 100),
                 supplierSource: 'SAWA9LY',
                 supplierProductId: sid,
                 marginType: 'PERCENT',

@@ -1,4 +1,5 @@
-﻿import { Injectable } from '@nestjs/common';
+﻿import { createHash } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -20,15 +21,18 @@ export class ProductsService {
   }
 
   slugify(input: string) {
-    return (
-      input
-        .toLowerCase()
-        .trim()
-        .replace(/['"]/g, '')
-        .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 80) || `p-${Date.now()}`
-    );
+    const normalized = (input || '')
+      .toLowerCase()
+      .trim()
+      .replace(/['"]/g, '')
+      .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const max = 80;
+    if (normalized.length <= max) return normalized || `p-${Date.now()}`;
+    // Truncating a long name alone can collide for products sharing a prefix;
+    // append a deterministic hash of the full input so the slug stays unique.
+    const suffix = createHash('sha1').update(input || '').digest('hex').slice(0, 12);
+    return `${normalized.slice(0, max - suffix.length - 1).replace(/-+$/, '')}-${suffix}`;
   }
 
   computeSalePrice(cost: number, marginType: 'FIXED' | 'PERCENT', marginValue: number) {
