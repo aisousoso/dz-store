@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsv, pick, parseNumber, CSV_ALIASES } from './csv.js';
+import { parseCsv, pick, parseNumber, CSV_ALIASES, extractSupplierProductId, extractName, extractPrice, extractImageUrl, extractProductUrl } from './csv.js';
 
 describe('manual CSV import helpers', () => {
   it('parses Arabic and English headers with quoted values', () => {
@@ -21,3 +21,5 @@ describe('manual CSV import helpers', () => {
     expect(parseNumber(pick(parsed.rows[0], CSV_ALIASES.salePrice))).toBe(18.5);
   });
 });
+
+

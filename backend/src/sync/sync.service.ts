@@ -5,7 +5,7 @@ import { SupplierService } from '../supplier/supplier.service.js';
 import { ProductsService } from '../products/products.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { parseCsv, pick, parseNumber, CSV_ALIASES } from './csv.js';
+import { parseCsv, pick, parseNumber, CSV_ALIASES, extractSupplierProductId, extractProductUrl, extractImageUrl, extractName, extractPrice } from './csv.js';
 
 @Injectable()
 export class SyncService {
@@ -264,7 +264,7 @@ export class SyncService {
       const parsed = parseCsv(chunk.csv);
       if (parsed.headers.length > 0) headerFound = true;
       for (const row of parsed.rows) {
-        const sid = pick(row, CSV_ALIASES.supplierProductId);
+        const sid = extractSupplierProductId(row);
         const key = sid || `__row_${merged.size}`;
         merged.set(key, row);
       }
@@ -300,7 +300,7 @@ export class SyncService {
     for (let index = 0; index < rows.length; index++) {
       const row = rows[index];
       const line = index + 2;
-      const sid = pick(row, CSV_ALIASES.supplierProductId);
+      const sid = extractSupplierProductId(row);
       let status = 'SUCCESS';
       let message = '';
       let productId: string | null = null;
@@ -350,33 +350,35 @@ export class SyncService {
             message = 'تم تحديث السعر/المخزون';
           }
         } else {
-          const name = pick(row, CSV_ALIASES.name) || existing?.name || '';
-          if (!name) throw new Error('اسم المنتج مفقود');
-          if (!existing && cost == null && sale == null) {
-            throw new Error('يلزم سعر التكلفة أو سعر البيع للمنتج الجديد');
+          const name = extractName(row) || existing?.name || '';
+          if (!name) throw new Error('??? ?????? ?????');
+          const fallbackPrice = extractPrice(row);
+          const finalCost = cost ?? (existing ? Number(existing.costPrice) : (fallbackPrice ?? null));
+          if (!existing && finalCost == null && sale == null && fallbackPrice == null) {
+            throw new Error('???? ??? ??????? ?? ??? ????? ?????? ??????');
           }
-          const finalCost = cost ?? (existing ? Number(existing.costPrice) : 0);
+          const resolvedCost = finalCost ?? 0;
           let finalSale = sale;
           let note = '';
           if (finalSale == null) {
             finalSale = this.products.computeSalePrice(
-              finalCost,
+              resolvedCost,
               'PERCENT',
               existing ? Number(existing.marginValue) || marginPct : marginPct,
             );
-          } else if (finalSale <= finalCost) {
-            finalSale = this.products.computeSalePrice(finalCost, 'PERCENT', marginPct);
-            note = 'تم تصحيح سعر البيع لأنه كان أقل من التكلفة؛ راجع هامش الربح.';
+          } else if (finalSale <= resolvedCost) {
+            finalSale = this.products.computeSalePrice(resolvedCost, 'PERCENT', marginPct);
+            note = '?? ????? ??? ????? ???? ??? ??? ?? ???????? ???? ???? ?????.';
           }
           const finalStock = stock != null ? Math.max(0, Math.round(stock)) : (existing?.stockQuantity ?? 0);
           const baseData = {
             name,
-            costPrice: new Prisma.Decimal(finalCost),
+            costPrice: new Prisma.Decimal(resolvedCost),
             salePrice: new Prisma.Decimal(finalSale),
             stockQuantity: finalStock,
             supplierSku: pick(row, CSV_ALIASES.supplierSku) || existing?.supplierSku || null,
             description: pick(row, CSV_ALIASES.description) || existing?.description || null,
-            supplierUrl: pick(row, CSV_ALIASES.supplierUrl) || existing?.supplierUrl || null,
+            supplierUrl: extractProductUrl(row) || existing?.supplierUrl || null,
             lastSyncedAt: new Date(),
             syncError: null,
           };
@@ -387,7 +389,7 @@ export class SyncService {
             updated++;
             message = note || 'تم تحديث المنتج';
           } else {
-            const img = pick(row, CSV_ALIASES.imageUrl);
+            const img = extractImageUrl(row);
             const saved = await this.prisma.product.create({
               data: {
                 ...baseData,
