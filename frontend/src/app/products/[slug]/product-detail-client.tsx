@@ -28,7 +28,9 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
           if (!cancelled) setProduct({ ...p, images: [{ url: p.image }], salePrice: p.salePrice });
           return;
         }
-        const data = await api('/products/' + encodeURIComponent(slug));
+        // Next.js may already pass a percent-encoded slug; fetch encodes non-ASCII once,
+        // so avoid encodeURIComponent() here to prevent double-encoding (%25D8...).
+        const data = await api('/products/' + slug);
         if (!cancelled) setProduct(data);
       } catch (e: any) {
         if (!cancelled) setError(e?.message || 'تعذر تحميل المنتج من الخادم.');

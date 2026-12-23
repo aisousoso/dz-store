@@ -100,10 +100,26 @@ export class ProductsService {
   }
 
   async getBySlug(slug: string) {
-    return this.prisma.product.findFirst({
-      where: { slug, isActive: true, isPublished: true },
-      include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
-    });
+    const candidates = [slug];
+    let current = slug;
+    for (let i = 0; i < 2; i++) {
+      try {
+        const decoded = decodeURIComponent(current);
+        if (decoded === current) break;
+        candidates.push(decoded);
+        current = decoded;
+      } catch {
+        break; // ignore malformed percent sequences
+      }
+    }
+    for (const candidate of candidates) {
+      const product = await this.prisma.product.findFirst({
+        where: { slug: candidate, isActive: true, isPublished: true },
+        include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
+      });
+      if (product) return product;
+    }
+    return null;
   }
 
   async getById(id: string) {

@@ -12,4 +12,13 @@ describe('ProductsService.slugify', () => {
     expect(a.length).toBeLessThanOrEqual(80);
     expect(b.length).toBeLessThanOrEqual(80);
   });
+
+  it('resolves double-encoded slugs from older links', async () => {
+    const slug = 'sacs-dos-d-cole-حقيبة-ظهر-6795';
+    const expected = { id: 'p1', slug };
+    const findFirst = async ({ where }: any) => (where.slug === slug ? expected : null);
+    const svc = new ProductsService({ product: { findFirst } } as any);
+    expect(await svc.getBySlug(encodeURIComponent(encodeURIComponent(slug)))).toEqual(expected);
+    expect(await svc.getBySlug(slug)).toEqual(expected);
+  });
 });
