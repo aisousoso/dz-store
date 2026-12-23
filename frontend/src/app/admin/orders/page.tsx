@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
+import { OrderItemImage } from '@/components/order-item-image';
 
 const STATUSES = ['PENDING_REVIEW','APPROVED','REJECTED','SENT_TO_SUPPLIER','SUPPLIER_CONFIRMED','SHIPPED','DELIVERED','CANCELLED','FAILED'];
 
@@ -110,9 +111,17 @@ export default function AdminOrdersPage() {
                 <div className="font-medium mb-2">المنتجات</div>
                 <div className="space-y-2">
                   {selected.items?.map((it: any) => (
-                    <div key={it.id} className="flex justify-between border-b border-slate-100 pb-2">
-                      <span>{it.productName} × {it.quantity}</span>
-                      <span>{formatDzd(it.lineTotal)}</span>
+                    <div key={it.id} className="flex items-center gap-3 border-b border-slate-100 pb-2">
+                      <OrderItemImage
+                        src={it.imageUrl}
+                        alt={it.productName}
+                        href={it.product?.slug ? '/products/' + it.product.slug : undefined}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="truncate font-medium">{it.productName}</div>
+                        <div className="text-xs text-slate-500">الكمية: {it.quantity} · {formatDzd(it.unitSalePrice)} للقطعة</div>
+                      </div>
+                      <span className="shrink-0 font-medium">{formatDzd(it.lineTotal)}</span>
                     </div>
                   ))}
                 </div>

@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { api, formatDzd, DEMO_MODE } from '@/lib/api';
 import { findDemoOrder } from '@/lib/demo-store';
 import { PackageSearch } from 'lucide-react';
+import { OrderItemImage } from '@/components/order-item-image';
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING_REVIEW: 'قيد المراجعة',
@@ -77,9 +78,17 @@ function TrackOrderContent() {
           </div>
           <div className="space-y-2 mb-4">
             {result.items?.map((it: any, idx: number) => (
-              <div key={it.id || idx} className="flex justify-between text-sm border-b border-slate-100 pb-2">
-                <span>{it.productName || it.name} × {it.quantity}</span>
-                <span>{formatDzd(it.lineTotal ?? (Number(it.unitPrice||it.price||0) * Number(it.quantity||0)))}</span>
+              <div key={it.id || idx} className="flex items-center gap-3 text-sm border-b border-slate-100 pb-2">
+                <OrderItemImage
+                  src={it.imageUrl}
+                  alt={it.productName || it.name || 'منتج'}
+                  href={it.product?.slug ? '/products/' + it.product.slug : undefined}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="truncate font-medium">{it.productName || it.name} × {it.quantity}</div>
+                  <div className="text-xs text-slate-500">{formatDzd(it.unitSalePrice ?? it.unitPrice ?? it.price ?? 0)} للقطعة</div>
+                </div>
+                <span className="shrink-0">{formatDzd(it.lineTotal ?? (Number(it.unitPrice||it.price||0) * Number(it.quantity||0)))}</span>
               </div>
             ))}
           </div>

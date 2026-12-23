@@ -4,6 +4,15 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { getShippingFeeByWilaya } from './shipping.js';
 
+function withItemImages<T extends { items: any[] } | null>(order: T): T {
+  if (!order) return order;
+  order.items = (order.items || []).map((item: any) => ({
+    ...item,
+    imageUrl: item.product?.images?.[0]?.url ?? null,
+  }));
+  return order;
+}
+
 function makeOrderNumber() {
   const d = new Date();
   const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -164,23 +173,46 @@ export class OrdersService {
   }
 
   async getById(id: string) {
-    return this.prisma.order.findUnique({
+    const order = await this.prisma.order.findUnique({
       where: { id },
       include: {
-        items: { include: { product: { select: { id: true, name: true, sku: true, supplierProductId: true } } } },
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true, name: true, sku: true, slug: true, supplierProductId: true,
+                images: { orderBy: { sortOrder: 'asc' }, take: 1 },
+              },
+            },
+          },
+        },
         statusHistory: { orderBy: { createdAt: 'desc' } },
         approvedBy: { select: { id: true, name: true, email: true } },
         messages: { orderBy: { createdAt: 'desc' } },
       },
     });
+    return withItemImages(order);
   }
 
   async getPublicOrder(orderNumber: string, phone: string) {
     const normalized = this.normalizePhone(phone);
-    return this.prisma.order.findFirst({
+    const order = await this.prisma.order.findFirst({
       where: { orderNumber, customerPhone: normalized },
-      include: { items: true, statusHistory: { orderBy: { createdAt: 'desc' } } },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true, name: true, slug: true,
+                images: { orderBy: { sortOrder: 'asc' }, take: 1 },
+              },
+            },
+          },
+        },
+        statusHistory: { orderBy: { createdAt: 'desc' } },
+      },
     });
+    return withItemImages(order);
   }
 
   async updateStatus(id: string, status: any, actorId: string, note?: string) {
