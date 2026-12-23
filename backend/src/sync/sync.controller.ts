@@ -18,7 +18,8 @@ export class SyncController {
     @Body() body: {
       csv?: string;
       filename?: string;
-      files?: Array<{ filename?: string; csv?: string }>;
+      contentBase64?: string;
+      files?: Array<{ filename?: string; csv?: string; contentBase64?: string }>;
       mode?: string;
       defaultMarginPercent?: number;
     },

@@ -9,23 +9,43 @@ export default function AdminSyncPage() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [chunks, setChunks] = useState<Array<{ filename: string; csv: string }>>([]);
+  const [chunks, setChunks] = useState<Array<{ filename: string; csv?: string; contentBase64?: string }>>([]);
   const [pasteText, setPasteText] = useState('');
   const [importMode, setImportMode] = useState('catalog');
   const [marginPct, setMarginPct] = useState(20);
   const [importErrors, setImportErrors] = useState<string[]>([]);
 
-  const addChunk = (filename: string, csv: string) => {
-    if (!csv.trim()) return;
+  const addChunk = (chunk: { filename: string; csv?: string; contentBase64?: string }) => {
+    if (!chunk.csv?.trim() && !chunk.contentBase64?.trim()) return;
     setError(''); setMsg(''); setImportErrors([]);
-    setChunks((prev) => [...prev, { filename, csv }]);
+    setChunks((prev) => [...prev, chunk]);
+  };
+
+  const bufferToBase64 = (buffer: ArrayBuffer) => {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + step));
+    }
+    return btoa(binary);
   };
 
   const onPickFiles = async (files: FileList | null) => {
     if (!files) return;
     for (const file of Array.from(files)) {
+      if (/\.xlsx$/i.test(file.name)) {
+        if (file.size > 8_000_000) { setError(`الملف ${file.name} يتجاوز 8 ميغابايت.`); continue; }
+        const buffer = await file.arrayBuffer();
+        addChunk({ filename: file.name, contentBase64: bufferToBase64(buffer) });
+        continue;
+      }
+      if (/\.xls$/i.test(file.name)) {
+        setError(`الصيغة القديمة ${file.name} غير مدعومة؛ احفظ الملف بصيغة .xlsx أو CSV.`);
+        continue;
+      }
       if (file.size > 2_000_000) { setError(`الملف ${file.name} يتجاوز 2 ميغابايت.`); continue; }
-      addChunk(file.name, await file.text());
+      addChunk({ filename: file.name, csv: await file.text() });
     }
   };
 
@@ -41,7 +61,7 @@ export default function AdminSyncPage() {
   };
 
   const runImport = async () => {
-    if (chunks.length === 0) { setError('أضف ملف CSV أو الصق بيانات صفحة من سوقلي أولاً.'); return; }
+    if (chunks.length === 0) { setError('أضف ملف CSV أو XLSX أو الصق بيانات صفحة من سوقلي أولاً.'); return; }
     setBusy('file'); setMsg(''); setError(''); setImportErrors([]);
     try {
       const result: any = await api('/admin/sync/import-file', {
@@ -135,15 +155,15 @@ export default function AdminSyncPage() {
         <div className="card space-y-4 p-5">
           <h2 className="font-bold">استيراد ملف صدّرته يدوياً من سوقلي</h2>
           <p className="text-sm leading-7 text-slate-600">
-            صدّر المنتجات من حسابك في <span dir="ltr">sawa9ly.app/dashboard</span> بصيغة CSV ثم ارفعه هنا.
+            صدّر المنتجات من حسابك في <span dir="ltr">sawa9ly.app/dashboard</span> بصيغة XLSX أو CSV ثم ارفعه هنا.
             لا يتم الاتصال بالمورد ولا يُطلب اسم المستخدم أو كلمة المرور؛ يُحفظ <span dir="ltr">supplierProductId</span> لمنع التكرار.
           </p>
 
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-outline" onClick={downloadTemplate}>تحميل نموذج CSV (عناوين فقط)</button>
             <label className="btn btn-outline cursor-pointer">
-              اختر ملفات CSV (متعددة)
-              <input type="file" multiple accept=".csv,text/csv" className="hidden" onChange={(e) => void onPickFiles(e.target.files)} />
+              اختر ملفات XLSX أو CSV (متعددة)
+              <input type="file" multiple accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="hidden" onChange={(e) => void onPickFiles(e.target.files)} />
             </label>
           </div>
 
@@ -152,7 +172,7 @@ export default function AdminSyncPage() {
               <span className="text-slate-600">أو الصق جدولاً منسوخاً من صفحة سوقلي (مع سطر العناوين)</span>
               <textarea className="input mt-1 min-h-[90px]" dir="auto" value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="الصق هنا صف العناوين ثم الصفوف المنسوخة..." />
             </label>
-            <button type="button" className="btn btn-outline" disabled={!pasteText.trim()} onClick={() => { addChunk(`صفحة ملصوقة ${chunks.length + 1}`, pasteText); setPasteText(''); }}>
+            <button type="button" className="btn btn-outline" disabled={!pasteText.trim()} onClick={() => { addChunk({ filename: `صفحة ملصوقة ${chunks.length + 1}`, csv: pasteText }); setPasteText(''); }}>
               إضافة إلى قائمة الاستيراد
             </button>
           </div>

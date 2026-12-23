@@ -6,6 +6,7 @@ import { ProductsService } from '../products/products.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { parseCsv, pick, parseNumber, CSV_ALIASES, extractSupplierProductId, extractProductUrl, extractImageUrl, extractName, extractPrice } from './csv.js';
+import { isXlsxFilename, xlsxToCsvChunks } from './xlsx.js';
 
 @Injectable()
 export class SyncService {
@@ -235,22 +236,58 @@ export class SyncService {
     input: {
       csv?: string;
       filename?: string;
-      files?: Array<{ filename?: string; csv?: string }>;
+      contentBase64?: string;
+      files?: Array<{ filename?: string; csv?: string; contentBase64?: string }>;
       mode?: string;
       defaultMarginPercent?: number;
     },
     actorId?: string,
   ) {
-    const chunks = Array.isArray(input?.files) && input.files.length > 0
+    const rawChunks = Array.isArray(input?.files) && input.files.length > 0
       ? input.files
-      : [{ filename: input?.filename, csv: input?.csv }];
+      : [{ filename: input?.filename, csv: input?.csv, contentBase64: input?.contentBase64 }];
+
+    // Expand manually exported .xlsx workbooks into CSV chunks (one per worksheet).
+    const chunks: Array<{ filename?: string; csv: string }> = [];
+    for (const chunk of rawChunks) {
+      if (!chunk) continue;
+      if (typeof chunk.csv === 'string' && chunk.csv.trim()) {
+        chunks.push({ filename: chunk.filename, csv: chunk.csv });
+        continue;
+      }
+      if (typeof chunk.contentBase64 === 'string' && chunk.contentBase64.trim()) {
+        const filename = chunk.filename || '';
+        if (/\.xls$/i.test(filename)) {
+          throw new BadRequestException('صيغة .xls القديمة غير مدعومة؛ احفظ الملف بصيغة .xlsx أو CSV.');
+        }
+        if (!isXlsxFilename(filename)) {
+          throw new BadRequestException('الصيغة المدعومة للملفات الثنائية هي .xlsx فقط.');
+        }
+        const base64 = chunk.contentBase64.replace(/^data:[^;]+;base64,/, '').replace(/\s/g, '');
+        const bytes = Buffer.from(base64, 'base64');
+        if (bytes.length > 8_000_000) {
+          throw new BadRequestException(`الملف ${filename} يتجاوز 8 ميغابايت.`);
+        }
+        try {
+          const sheets = xlsxToCsvChunks(bytes);
+          for (const sheet of sheets) {
+            chunks.push({
+              filename: `${filename} :: ${sheet.name}`,
+              csv: sheet.csv,
+            });
+          }
+        } catch (err: any) {
+          throw new BadRequestException(`تعذّر قراءة ${filename}: ${err?.message || 'ملف XLSX غير صالح'}`);
+        }
+      }
+    }
 
     if (chunks.length === 0 || !chunks.some((c) => typeof c?.csv === 'string' && c.csv.trim())) {
       throw new BadRequestException('الملف فارغ أو غير صالح.');
     }
     const totalSize = chunks.reduce((sum, c) => sum + (typeof c?.csv === 'string' ? c.csv.length : 0), 0);
-    if (totalSize > 3_000_000) {
-      throw new BadRequestException('إجمالي حجم الملفات يتجاوز 3 ميغابايت.');
+    if (totalSize > 6_000_000) {
+      throw new BadRequestException('إجمالي حجم البيانات يتجاوز 6 ميغابايت.');
     }
 
     const mode = input.mode === 'prices_stock' ? 'prices_stock' : 'catalog';
@@ -351,14 +388,14 @@ export class SyncService {
           }
         } else {
           const name = extractName(row) || existing?.name || '';
-          if (!name) throw new Error('??? ?????? ?????');
+          if (!name) throw new Error('اسم المنتج مفقود');
           const fallbackPrice = extractPrice(row);
           // If the file provides only a generic displayed price (Sawa9ly table export),
           // treat it as the current selling price and keep cost=sale until admin sets real cost/margin.
           const genericOnly = cost == null && sale == null && fallbackPrice != null;
           const finalCost = cost ?? (existing ? Number(existing.costPrice) : (genericOnly ? fallbackPrice : (fallbackPrice ?? null)));
           if (!existing && finalCost == null && sale == null && fallbackPrice == null) {
-            throw new Error('???? ??? ??????? ?? ??? ????? ?????? ??????');
+            throw new Error('يلزم سعر التكلفة أو سعر البيع للمنتج الجديد');
           }
           const resolvedCost = finalCost ?? 0;
           let finalSale = sale ?? (genericOnly ? fallbackPrice : null);
@@ -371,9 +408,9 @@ export class SyncService {
             );
           } else if (finalSale < resolvedCost) {
             finalSale = this.products.computeSalePrice(resolvedCost, 'PERCENT', marginPct);
-            note = '?? ????? ??? ????? ???? ??? ??? ?? ???????? ???? ???? ?????.';
+            note = 'تم تصحيح سعر البيع لأنه كان أقل من التكلفة؛ راجع هامش الربح.';
           } else if (genericOnly && !existing) {
-            note = '?? ??????? ????? ?????? ??????/??? ?????? ???? ???? ????? ??? ?????.';
+            note = 'تم استيراد السعر الظاهر كتكلفة/بيع مبدئي؛ راجع هامش الربح قبل النشر.';
           }
           const finalStock = stock != null ? Math.max(0, Math.round(stock)) : (existing?.stockQuantity ?? 0);
           const baseData = {
