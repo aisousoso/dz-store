@@ -199,6 +199,52 @@ export class ProductsService {
     return this.prisma.product.delete({ where: { id } });
   }
 
+  /** Explicit admin-controlled bulk publish (never triggered automatically). */
+  async bulkPublish(input: {
+    ids?: string[];
+    onlyDrafts?: boolean;
+    publish?: boolean;
+    marginPercent?: number | string | null;
+    stockQuantity?: number | string | null;
+  }) {
+    const publish = input.publish !== false;
+    const ids = Array.isArray(input.ids) ? input.ids.filter(Boolean).slice(0, 3000) : [];
+    const where: Prisma.ProductWhereInput = ids.length > 0
+      ? { id: { in: ids } }
+      : input.onlyDrafts === false ? {} : { isPublished: !publish };
+
+    const margin = input.marginPercent == null || input.marginPercent === ''
+      ? null
+      : Math.min(200, Math.max(1, Number(input.marginPercent) || 0));
+    const stock = input.stockQuantity == null || input.stockQuantity === ''
+      ? null
+      : Math.max(0, Math.round(Number(input.stockQuantity) || 0));
+
+    if (margin == null && stock == null) {
+      const result = await this.prisma.product.updateMany({
+        where,
+        data: { isPublished: publish, isActive: true },
+      });
+      return { count: result.count, marginApplied: null, stockApplied: null };
+    }
+
+    const selected = await this.prisma.product.findMany({ where, select: { id: true, costPrice: true } });
+    if (selected.length > 3000) throw new Error('الحد الأقصى 3000 منتج في العملية الجماعية.');
+    for (let i = 0; i < selected.length; i += 50) {
+      const batch = selected.slice(i, i + 50);
+      await Promise.all(batch.map((p) => this.prisma.product.update({
+        where: { id: p.id },
+        data: {
+          isPublished: publish,
+          isActive: true,
+          ...(margin != null ? { salePrice: this.toDecimal(this.computeSalePrice(Number(p.costPrice), 'PERCENT', margin)) } : {}),
+          ...(stock != null ? { stockQuantity: stock } : {}),
+        },
+      })));
+    }
+    return { count: selected.length, marginApplied: margin, stockApplied: stock };
+  }
+
   async upsertFromSupplier(
     payload: {
       supplierProductId: string;

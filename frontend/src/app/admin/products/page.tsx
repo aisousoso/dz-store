@@ -34,6 +34,9 @@ export default function AdminProductsPage() {
   const [message, setMessage] = useState('');
   const [promoProductId, setPromoProductId] = useState('');
   const [marketing, setMarketing] = useState<MarketingSettings>(DEFAULT_MARKETING);
+  const [bulkMargin, setBulkMargin] = useState('');
+  const [bulkStock, setBulkStock] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = async () => {
     setLoading(true); setError('');
@@ -75,12 +78,35 @@ export default function AdminProductsPage() {
     finally { setSavingId(''); }
   };
 
+  const bulkPublish = async () => {
+    const details = [
+      'سيتم نشر جميع المنتجات المسودة في المتجر (تظهر في /products).',
+      bulkMargin ? `حساب سعر البيع = التكلفة × (1 + ${bulkMargin}%)` : 'لن يُغيّر أي سعر.',
+      bulkStock ? `تعيين المخزون إلى ${bulkStock} لجميع المنتجات المعنية.` : 'لن يُغيّر المخزون.',
+    ].join('\n');
+    if (!window.confirm(`تأكيد النشر الجماعي:\n\n${details}`)) return;
+    setBulkBusy(true); setError(''); setMessage('');
+    try {
+      const result = await api<{ count: number }>('/admin/products/bulk-publish', {
+        method: 'POST',
+        body: JSON.stringify({
+          onlyDrafts: true,
+          ...(bulkMargin ? { marginPercent: Number(bulkMargin) } : {}),
+          ...(bulkStock !== '' ? { stockQuantity: Number(bulkStock) } : {}),
+        }),
+      });
+      setMessage(`تم نشر ${result.count} منتجاً بنجاح.`);
+      await load();
+    } catch (e: any) { setError(e.message || 'تعذر النشر الجماعي.'); }
+    finally { setBulkBusy(false); }
+  };
+
   const categories = CATEGORIES.filter((item) => rows.some((product) => product.category?.slug === item.slug || product.categoryId === item.id));
   const promoProduct = rows.find((p) => p.id === promoProductId) || null;
   const storeBase = (marketing.storeUrl || 'https://dz-store-algerie.vercel.app').replace(/\/$/, '');
   const productLink = (p: ProductRow | null) => (p?.slug ? `${storeBase}/products/${p.slug}` : storeBase);
   const promoCaption = promoProduct
-    ? `?? ${promoProduct.name}\nالسعر: ${formatDzd(asNumber(promoProduct.salePrice))}\nاطلب الآن والدفع عند الاستلام ??\nالرابط: ${productLink(promoProduct)}\n#الجزائر #تسوق #DZStore #COD`
+    ? ` ★ ${promoProduct.name}\nالسعر: ${formatDzd(asNumber(promoProduct.salePrice))}\nاطلب الآن والدفع عند الاستلام ✓\nالرابط: ${productLink(promoProduct)}\n#الجزائر #تسوق #DZStore #COD`
     : 'اختر منتجاً لعرض نص ترويجي جاهز.';
 
   const copyText = async (text: string) => { try { await navigator.clipboard.writeText(text); setMessage('تم النسخ.'); } catch { setError('تعذر النسخ من المتصفح.'); } };
@@ -108,6 +134,29 @@ export default function AdminProductsPage() {
           <option value="">كل الفئات</option>
           {categories.map((item) => <option key={item.id} value={item.slug}>{item.nameAr}</option>)}
         </select>
+      </div>
+
+      <div className="card mb-4 space-y-3 p-4">
+        <div>
+          <h2 className="font-bold">نشر جماعي للمنتجات المستوردة</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-600">
+            المنتجات المستوردة من سوقلي تُحفظ كمسودة. استخدم هذا الخيار لنشرها دفعة واحدة،
+            ويمكنك اختيارياً ضبط هامش الربح ومخزون موحّد قبل النشر.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm">
+            <span className="text-slate-600">هامش ربح اختياري (%)</span>
+            <input className="input mt-1 w-40" type="number" min="1" max="200" placeholder="بدون تغيير" value={bulkMargin} onChange={(e) => setBulkMargin(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="text-slate-600">مخزون موحّد اختياري</span>
+            <input className="input mt-1 w-40" type="number" min="0" placeholder="بدون تغيير" value={bulkStock} onChange={(e) => setBulkStock(e.target.value)} />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={bulkBusy || loading} onClick={() => void bulkPublish()}>
+            {bulkBusy ? 'جارٍ النشر...' : 'نشر كل المسودات'}
+          </button>
+        </div>
       </div>
 
       <div className="card overflow-auto">

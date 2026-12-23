@@ -25,6 +25,11 @@ export class AdminProductsController {
     return this.products.create(body);
   }
 
+  @Post('bulk-publish')
+  bulkPublish(@Body() body: any) {
+    return this.products.bulkPublish(body || {});
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);
