@@ -9,19 +9,24 @@ export default function AdminSyncPage() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [csvText, setCsvText] = useState('');
-  const [csvName, setCsvName] = useState('');
+  const [chunks, setChunks] = useState<Array<{ filename: string; csv: string }>>([]);
+  const [pasteText, setPasteText] = useState('');
   const [importMode, setImportMode] = useState('catalog');
   const [marginPct, setMarginPct] = useState(20);
   const [importErrors, setImportErrors] = useState<string[]>([]);
 
-  const onPickFile = async (file: File | undefined) => {
-    if (!file) return;
+  const addChunk = (filename: string, csv: string) => {
+    if (!csv.trim()) return;
     setError(''); setMsg(''); setImportErrors([]);
-    if (file.size > 500_000) { setError('حجم الملف يتجاوز 500 كيلوبايت.'); return; }
-    const text = await file.text();
-    setCsvName(file.name);
-    setCsvText(text);
+    setChunks((prev) => [...prev, { filename, csv }]);
+  };
+
+  const onPickFiles = async (files: FileList | null) => {
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      if (file.size > 2_000_000) { setError(`الملف ${file.name} يتجاوز 2 ميغابايت.`); continue; }
+      addChunk(file.name, await file.text());
+    }
   };
 
   const downloadTemplate = () => {
@@ -36,16 +41,16 @@ export default function AdminSyncPage() {
   };
 
   const runImport = async () => {
-    if (!csvText.trim()) { setError('اختر ملف CSV صدرته من لوحة سوقلي أولاً.'); return; }
+    if (chunks.length === 0) { setError('أضف ملف CSV أو الصق بيانات صفحة من سوقلي أولاً.'); return; }
     setBusy('file'); setMsg(''); setError(''); setImportErrors([]);
     try {
       const result: any = await api('/admin/sync/import-file', {
         method: 'POST',
-        body: JSON.stringify({ csv: csvText, filename: csvName, mode: importMode, defaultMarginPercent: marginPct }),
+        body: JSON.stringify({ files: chunks, mode: importMode, defaultMarginPercent: marginPct }),
       });
       setMsg(result.summary || 'تم الاستيراد');
       if (Array.isArray(result.errors) && result.errors.length) setImportErrors(result.errors);
-      setCsvText(''); setCsvName('');
+      setChunks([]);
       await load();
     } catch (e: any) {
       setError(e.message);
@@ -137,11 +142,33 @@ export default function AdminSyncPage() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-outline" onClick={downloadTemplate}>تحميل نموذج CSV (عناوين فقط)</button>
             <label className="btn btn-outline cursor-pointer">
-              اختر ملف CSV
-              <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void onPickFile(e.target.files?.[0])} />
+              اختر ملفات CSV (متعددة)
+              <input type="file" multiple accept=".csv,text/csv" className="hidden" onChange={(e) => void onPickFiles(e.target.files)} />
             </label>
           </div>
-          {csvName && <div className="text-xs text-slate-600" dir="ltr">{csvName}</div>}
+
+          <div className="space-y-2">
+            <label className="block text-sm">
+              <span className="text-slate-600">أو الصق جدولاً منسوخاً من صفحة سوقلي (مع سطر العناوين)</span>
+              <textarea className="input mt-1 min-h-[90px]" dir="auto" value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="الصق هنا صف العناوين ثم الصفوف المنسوخة..." />
+            </label>
+            <button type="button" className="btn btn-outline" disabled={!pasteText.trim()} onClick={() => { addChunk(`صفحة ملصوقة ${chunks.length + 1}`, pasteText); setPasteText(''); }}>
+              إضافة إلى قائمة الاستيراد
+            </button>
+          </div>
+
+          {chunks.length > 0 && (
+            <div className="rounded-xl border border-slate-200 p-3 text-xs space-y-1">
+              <div className="font-bold text-slate-700">الدفعمات المضافة ({chunks.length}):</div>
+              {chunks.map((c, i) => (
+                <div key={i} className="flex items-center justify-between gap-2">
+                  <span dir="ltr" className="truncate text-slate-600">{c.filename}</span>
+                  <button type="button" className="text-red-600" onClick={() => setChunks((prev) => prev.filter((_, idx) => idx !== i))}>حذف</button>
+                </div>
+              ))}
+              <p className="text-slate-500 pt-1">سيتم دمجها وإزالة التكرار تلقائياً عبر معرّف المنتج قبل الاستيراد (حتى 2500 منتج).</p>
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="block text-sm">
@@ -157,8 +184,8 @@ export default function AdminSyncPage() {
             </label>
           </div>
 
-          <button className="btn btn-primary w-full" disabled={!!busy || !csvText} onClick={() => void runImport()}>
-            {busy === 'file' ? 'جارٍ الاستيراد...' : 'استيراد الملف'}
+          <button className="btn btn-primary w-full" disabled={!!busy || chunks.length === 0} onClick={() => void runImport()}>
+            {busy === 'file' ? 'جارٍ الاستيراد...' : 'استيراد كل الدفعات'}
           </button>
 
           {importErrors.length > 0 && (

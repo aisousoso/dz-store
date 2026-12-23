@@ -15,7 +15,13 @@ export class SyncController {
 
   @Post('import-file')
   importFile(
-    @Body() body: { csv: string; filename?: string; mode?: string; defaultMarginPercent?: number },
+    @Body() body: {
+      csv?: string;
+      filename?: string;
+      files?: Array<{ filename?: string; csv?: string }>;
+      mode?: string;
+      defaultMarginPercent?: number;
+    },
     @CurrentUser() user: any,
   ) {
     return this.sync.importFromFile(body, user.id);

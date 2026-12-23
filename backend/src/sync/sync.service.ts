@@ -232,35 +232,62 @@ export class SyncService {
    * No network calls, no scraping, no simulated supplier API.
    */
   async importFromFile(
-    input: { csv?: string; filename?: string; mode?: string; defaultMarginPercent?: number },
+    input: {
+      csv?: string;
+      filename?: string;
+      files?: Array<{ filename?: string; csv?: string }>;
+      mode?: string;
+      defaultMarginPercent?: number;
+    },
     actorId?: string,
   ) {
-    if (!input || typeof input.csv !== 'string' || !input.csv.trim()) {
+    const chunks = Array.isArray(input?.files) && input.files.length > 0
+      ? input.files
+      : [{ filename: input?.filename, csv: input?.csv }];
+
+    if (chunks.length === 0 || !chunks.some((c) => typeof c?.csv === 'string' && c.csv.trim())) {
       throw new BadRequestException('الملف فارغ أو غير صالح.');
     }
-    if (input.csv.length > 500_000) {
-      throw new BadRequestException('حجم الملف يتجاوز 500 كيلوبايت.');
-    }
-    const mode = input.mode === 'prices_stock' ? 'prices_stock' : 'catalog';
-    const marginPct = Math.min(200, Math.max(1, Number(input.defaultMarginPercent) || 20));
-    const parsed = parseCsv(input.csv);
-    if (parsed.headers.length === 0) {
-      throw new BadRequestException('لم يتم العثور على صف العناوين في الملف.');
-    }
-    if (parsed.rows.length === 0) {
-      throw new BadRequestException('الملف لا يحتوي على صفوف بيانات.');
-    }
-    if (parsed.rows.length > 500) {
-      throw new BadRequestException('الحد الأقصى 500 صف في كل استيراد.');
+    const totalSize = chunks.reduce((sum, c) => sum + (typeof c?.csv === 'string' ? c.csv.length : 0), 0);
+    if (totalSize > 3_000_000) {
+      throw new BadRequestException('إجمالي حجم الملفات يتجاوز 3 ميغابايت.');
     }
 
+    const mode = input.mode === 'prices_stock' ? 'prices_stock' : 'catalog';
+    const marginPct = Math.min(200, Math.max(1, Number(input.defaultMarginPercent) || 20));
+
+    // Merge all manually exported chunks (pages/copies) into one deduplicated list.
+    const merged = new Map<string, Record<string, string>>();
+    let headerFound = false;
+    for (const chunk of chunks) {
+      if (typeof chunk?.csv !== 'string' || !chunk.csv.trim()) continue;
+      const parsed = parseCsv(chunk.csv);
+      if (parsed.headers.length > 0) headerFound = true;
+      for (const row of parsed.rows) {
+        const sid = pick(row, CSV_ALIASES.supplierProductId);
+        const key = sid || `__row_${merged.size}`;
+        merged.set(key, row);
+      }
+    }
+    const rows = Array.from(merged.values());
+    if (!headerFound) {
+      throw new BadRequestException('لم يتم العثور على صف العناوين في الملف.');
+    }
+    if (rows.length === 0) {
+      throw new BadRequestException('الملفات لا تحتوي على صفوف بيانات.');
+    }
+    if (rows.length > 2500) {
+      throw new BadRequestException('الحد الأقصى 2500 منتج في كل استيراد.');
+    }
+
+    const filenames = chunks.map((c) => c?.filename || 'import.csv');
     const log = await this.prisma.syncLog.create({
       data: {
         source: 'SAWA9LY_MANUAL_EXPORT',
         type: mode === 'prices_stock' ? 'MANUAL_FILE_PRICE_STOCK' : 'MANUAL_FILE_PRODUCT_IMPORT',
         status: 'RUNNING',
         triggeredBy: actorId || 'system',
-        metadata: { filename: input.filename || 'import.csv', mode, rows: parsed.rows.length },
+        metadata: { filenames, mode, rows: rows.length },
       },
     });
 
@@ -270,8 +297,8 @@ export class SyncService {
     let failed = 0;
     const errors: string[] = [];
 
-    for (let index = 0; index < parsed.rows.length; index++) {
-      const row = parsed.rows[index];
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
       const line = index + 2;
       const sid = pick(row, CSV_ALIASES.supplierProductId);
       let status = 'SUCCESS';
@@ -398,7 +425,7 @@ export class SyncService {
       });
     }
 
-    const summary = `استيراد يدوي: إنشاء ${created}، تحديث ${updated}، تخطي ${skipped}، فشل ${failed} من أصل ${parsed.rows.length}`;
+    const summary = `استيراد يدوي: إنشاء ${created}، تحديث ${updated}، تخطي ${skipped}، فشل ${failed} من أصل ${rows.length}`;
     await this.prisma.syncLog.update({
       where: { id: log.id },
       data: { status: failed ? 'FAILED' : 'SUCCESS', finishedAt: new Date(), summary },
@@ -408,7 +435,7 @@ export class SyncService {
       action: 'MANUAL_FILE_IMPORTED',
       entityType: 'SyncLog',
       entityId: log.id,
-      after: { summary, mode, filename: input.filename || 'import.csv' },
+      after: { summary, mode, filenames },
     });
     return { ok: failed === 0, summary, logId: log.id, created, updated, skipped, failed, errors };
   }
