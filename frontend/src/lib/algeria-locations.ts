@@ -1,11 +1,19 @@
-export type Wilaya = { code: string; name: string; shipping: number; communes: string[] };
+export type Wilaya = {
+  code: string; name: string;
+  shipping: number; // home delivery (actual rate from sawa9ly shipping table)
+  officeShipping: number | null; // delivery office pickup rate
+  eta: string; // estimated delivery time
+  communes: string[];
+};
 
 // Communes source: othmanus/algeria-cities (open dataset). Shipping defaults: common COD market rates (DZD, home delivery estimate).
 export const WILAYAS: Wilaya[] = [
   {
     "code": "01",
     "name": "أدرار",
-    "shipping": 1200,
+    "shipping": 1000,
+    "officeShipping": 600,
+    "eta": "3-7 ايام",
     "communes": [
       "أدرار",
       "أولاد أحمد تيمي",
@@ -28,7 +36,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "02",
     "name": "الشلف",
-    "shipping": 700,
+    "shipping": 600,
+    "officeShipping": 350,
+    "eta": "1-2 ايام",
     "communes": [
       "أبو الحسن",
       "أم الدروع",
@@ -70,7 +80,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "03",
     "name": "الأغواط",
-    "shipping": 900,
+    "shipping": 750,
+    "officeShipping": 500,
+    "eta": "1-3 ايام",
     "communes": [
       "أفلو",
       "الأغواط",
@@ -102,6 +114,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "04",
     "name": "أم البواقي",
     "shipping": 700,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أم البواقي",
       "أولاد حملة",
@@ -137,7 +151,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "05",
     "name": "باتنة",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 350,
+    "eta": "1-3 ايام",
     "communes": [
       "أريس",
       "أولاد سلام",
@@ -205,7 +221,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "06",
     "name": "بجاية",
-    "shipping": 700,
+    "shipping": 550,
+    "officeShipping": 300,
+    "eta": "1-3 ايام",
     "communes": [
       "أدكار",
       "أقبو",
@@ -265,6 +283,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "07",
     "name": "بسكرة",
     "shipping": 800,
+    "officeShipping": 500,
+    "eta": "2-4 ايام",
     "communes": [
       "أورلال",
       "أوماش",
@@ -298,7 +318,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "08",
     "name": "بشار",
-    "shipping": 1100,
+    "shipping": 1050,
+    "officeShipping": 700,
+    "eta": "3-5 ايام",
     "communes": [
       "العبادلة",
       "القنادسة",
@@ -317,7 +339,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "09",
     "name": "البليدة",
-    "shipping": 500,
+    "shipping": 250,
+    "officeShipping": 0,
+    "eta": "24 ساعة",
     "communes": [
       "أولاد يعيش",
       "الأربعاء",
@@ -350,6 +374,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "10",
     "name": "البويرة",
     "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-2 ايام",
     "communes": [
       "آث  منصور",
       "أعمر",
@@ -401,7 +427,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "11",
     "name": "تمنراست",
-    "shipping": 1400,
+    "shipping": 1200,
+    "officeShipping": 600,
+    "eta": "1-3 ايام",
     "communes": [
       "أدلس",
       "ابلسة",
@@ -413,7 +441,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "12",
     "name": "تبسة",
-    "shipping": 800,
+    "shipping": 700,
+    "officeShipping": 450,
+    "eta": "1-3 ايام",
     "communes": [
       "أم علي",
       "الحمامات",
@@ -448,7 +478,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "13",
     "name": "تلمسان",
-    "shipping": 800,
+    "shipping": 700,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد رياح",
       "أولاد ميمون",
@@ -509,6 +541,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "14",
     "name": "تيارت",
     "shipping": 700,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "الرحوية",
       "الرشايقة",
@@ -557,7 +591,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "15",
     "name": "تيزي وزو",
-    "shipping": 600,
+    "shipping": 550,
+    "officeShipping": 350,
+    "eta": "1-2 ايام",
     "communes": [
       "أبي يوسف",
       "أزفون",
@@ -631,7 +667,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "16",
     "name": "الجزائر",
-    "shipping": 400,
+    "shipping": 250,
+    "officeShipping": 100,
+    "eta": "24 ساعة",
     "communes": [
       "ابن عكنون",
       "الابيار",
@@ -695,7 +733,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "17",
     "name": "الجلفة",
-    "shipping": 800,
+    "shipping": 750,
+    "officeShipping": 500,
+    "eta": "1-2 ايام",
     "communes": [
       "أم العظام",
       "الادريسية",
@@ -738,7 +778,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "18",
     "name": "جيجل",
-    "shipping": 700,
+    "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أراقن سويسي",
       "أولاد رابح",
@@ -773,7 +815,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "19",
     "name": "سطيف",
-    "shipping": 600,
+    "shipping": 550,
+    "officeShipping": 350,
+    "eta": "1-3 ايام",
     "communes": [
       "أوريسيا",
       "أولاد تبان",
@@ -840,7 +884,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "20",
     "name": "سعيدة",
-    "shipping": 800,
+    "shipping": 750,
+    "officeShipping": 450,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد إبراهيم",
       "أولاد خالد",
@@ -863,7 +909,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "21",
     "name": "سكيكدة",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أم الطوب",
       "أولاد حبابة",
@@ -908,7 +956,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "22",
     "name": "سيدي بلعباس",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "الحصيبة",
       "السهالة الثورة",
@@ -967,7 +1017,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "23",
     "name": "عنابة",
-    "shipping": 700,
+    "shipping": 550,
+    "officeShipping": 350,
+    "eta": "1-3 ايام",
     "communes": [
       "البوني",
       "التريعات",
@@ -987,6 +1039,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "24",
     "name": "قالمة",
     "shipping": 700,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "الدهوارة",
       "الركنية",
@@ -1027,7 +1081,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "25",
     "name": "قسنطينة",
-    "shipping": 600,
+    "shipping": 550,
+    "officeShipping": 350,
+    "eta": "1-3 ايام",
     "communes": [
       "أبن باديس الهرية",
       "أولاد رحمون",
@@ -1047,6 +1103,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "26",
     "name": "المدية",
     "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-2 ايام",
     "communes": [
       "أم الجليل",
       "أولاد إبراهيم",
@@ -1117,7 +1175,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "27",
     "name": "مستغانم",
-    "shipping": 700,
+    "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد بوغالم",
       "أولاد مع الله",
@@ -1156,7 +1216,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "28",
     "name": "المسيلة",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 400,
+    "eta": "2-4 ايام",
     "communes": [
       "أولاد دراج",
       "أولاد سليمان",
@@ -1210,7 +1272,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "29",
     "name": "معسكر",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "البرج",
       "الحشم",
@@ -1264,7 +1328,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "30",
     "name": "ورقلة",
-    "shipping": 900,
+    "shipping": 800,
+    "officeShipping": 500,
+    "eta": "2-4 ايام",
     "communes": [
       "البرمة",
       "الرويسات",
@@ -1279,7 +1345,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "31",
     "name": "وهران",
-    "shipping": 600,
+    "shipping": 550,
+    "officeShipping": 300,
+    "eta": "1-3 ايام",
     "communes": [
       "أرزيو",
       "البراية",
@@ -1312,7 +1380,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "32",
     "name": "البيض",
-    "shipping": 900,
+    "shipping": 850,
+    "officeShipping": 550,
+    "eta": "2-4 ايام",
     "communes": [
       "اربوات",
       "الأبيض سيدي الشيخ",
@@ -1341,7 +1411,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "33",
     "name": "إليزي",
-    "shipping": 1500,
+    "shipping": 1300,
+    "officeShipping": 900,
+    "eta": "",
     "communes": [
       "إن أمناس",
       "إيليزي",
@@ -1353,6 +1425,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "34",
     "name": "برج بوعريريج",
     "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد أبراهم",
       "أولاد دحمان",
@@ -1394,6 +1468,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "35",
     "name": "بومرداس",
     "shipping": 500,
+    "officeShipping": 350,
+    "eta": "1-2 ايام",
     "communes": [
       "أعفير",
       "أولاد عيسى",
@@ -1432,7 +1508,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "36",
     "name": "الطارف",
-    "shipping": 800,
+    "shipping": 700,
+    "officeShipping": 400,
+    "eta": "",
     "communes": [
       "البسباس",
       "الذرعـان",
@@ -1463,7 +1541,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "37",
     "name": "تندوف",
-    "shipping": 1400,
+    "shipping": 1300,
+    "officeShipping": 900,
+    "eta": "3-7  ايام",
     "communes": [
       "أم العسل",
       "تندوف"
@@ -1473,6 +1553,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "38",
     "name": "تيسمسيلت",
     "shipping": 700,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد بسام",
       "الأربعاء",
@@ -1501,7 +1583,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "39",
     "name": "الوادي",
-    "shipping": 900,
+    "shipping": 800,
+    "officeShipping": 500,
+    "eta": "2-4 ايام",
     "communes": [
       "البياضة",
       "الحمراية",
@@ -1530,7 +1614,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "40",
     "name": "خنشلة",
-    "shipping": 800,
+    "shipping": 700,
+    "officeShipping": 450,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد رشاش",
       "الحامة",
@@ -1559,6 +1645,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "41",
     "name": "سوق أهراس",
     "shipping": 800,
+    "officeShipping": 450,
+    "eta": "1-3 ايام",
     "communes": [
       "أم العظايم",
       "أولاد إدريس",
@@ -1592,6 +1680,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "42",
     "name": "تيبازة",
     "shipping": 500,
+    "officeShipping": 350,
+    "eta": "1-2 ايام",
     "communes": [
       "أحمر العين",
       "أغبال",
@@ -1626,7 +1716,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "43",
     "name": "ميلة",
-    "shipping": 700,
+    "shipping": 650,
+    "officeShipping": 400,
+    "eta": "1-3 ايام",
     "communes": [
       "أحمد راشدي",
       "أولاد اخلوف",
@@ -1666,6 +1758,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "44",
     "name": "عين الدفلى",
     "shipping": 600,
+    "officeShipping": 400,
+    "eta": "1-2 ايام",
     "communes": [
       "الحسانية",
       "الحسينية",
@@ -1708,7 +1802,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "45",
     "name": "النعامة",
-    "shipping": 1000,
+    "shipping": 900,
+    "officeShipping": 600,
+    "eta": "",
     "communes": [
       "البيوض",
       "القصدير",
@@ -1727,7 +1823,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "46",
     "name": "عين تموشنت",
-    "shipping": 700,
+    "shipping": 600,
+    "officeShipping": 450,
+    "eta": "",
     "communes": [
       "أغلال",
       "أولاد الكيحل",
@@ -1762,7 +1860,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "47",
     "name": "غرداية",
-    "shipping": 900,
+    "shipping": 850,
+    "officeShipping": 500,
+    "eta": "2-4 ايام",
     "communes": [
       "العطف",
       "القرارة",
@@ -1779,7 +1879,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "48",
     "name": "غليزان",
-    "shipping": 700,
+    "shipping": 600,
+    "officeShipping": 450,
+    "eta": "1-3 ايام",
     "communes": [
       "أولاد سيدي الميهوب",
       "أولاد يعيش",
@@ -1824,7 +1926,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "49",
     "name": "تيميمون",
-    "shipping": 1300,
+    "shipping": 1200,
+    "officeShipping": 700,
+    "eta": "",
     "communes": [
       "أوقروت",
       "أولاد السعيد",
@@ -1842,6 +1946,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "50",
     "name": "برج باجي مختار",
     "shipping": 1500,
+    "officeShipping": null,
+    "eta": "",
     "communes": [
       "برج باجي مختار",
       "تيمياوين"
@@ -1849,8 +1955,10 @@ export const WILAYAS: Wilaya[] = [
   },
   {
     "code": "51",
-    "name": "أولاد جلال",
-    "shipping": 900,
+    "name": "اولاد جلال",
+    "shipping": 800,
+    "officeShipping": 500,
+    "eta": "",
     "communes": [
       "أولاد جلال",
       "الدوسن",
@@ -1863,7 +1971,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "52",
     "name": "بني عباس",
-    "shipping": 1300,
+    "shipping": 1100,
+    "officeShipping": 1100,
+    "eta": "",
     "communes": [
       "أولاد خضير",
       "إقلي",
@@ -1879,7 +1989,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "53",
     "name": "عين صالح",
-    "shipping": 1400,
+    "shipping": 1200,
+    "officeShipping": 700,
+    "eta": "",
     "communes": [
       "إينغر",
       "عين صالح",
@@ -1890,6 +2002,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "54",
     "name": "عين قزام",
     "shipping": 1600,
+    "officeShipping": null,
+    "eta": "",
     "communes": [
       "تين زواتين",
       "عين قزام"
@@ -1898,7 +2012,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "55",
     "name": "تقرت",
-    "shipping": 900,
+    "shipping": 850,
+    "officeShipping": 500,
+    "eta": "",
     "communes": [
       "الحجيرة",
       "الزاوية العابدية",
@@ -1919,6 +2035,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "56",
     "name": "جانت",
     "shipping": 1500,
+    "officeShipping": null,
+    "eta": "",
     "communes": [
       "برج الحواس",
       "جانت"
@@ -1928,6 +2046,8 @@ export const WILAYAS: Wilaya[] = [
     "code": "57",
     "name": "المغير",
     "shipping": 900,
+    "officeShipping": 900,
+    "eta": "",
     "communes": [
       "أم الطيور",
       "المرارة",
@@ -1942,7 +2062,9 @@ export const WILAYAS: Wilaya[] = [
   {
     "code": "58",
     "name": "المنيعة",
-    "shipping": 1100,
+    "shipping": 900,
+    "officeShipping": 600,
+    "eta": "3-7  ايام",
     "communes": [
       "المنيعة",
       "حاسي الفحل",
@@ -1955,8 +2077,17 @@ export function getWilayaByName(name: string) {
   return WILAYAS.find((w) => w.name === name);
 }
 
-export function getShippingFee(wilayaName: string): number {
-  return getWilayaByName(wilayaName)?.shipping ?? 800;
+export type DeliveryType = 'HOME' | 'OFFICE';
+
+export function getShippingFee(wilayaName: string, deliveryType: DeliveryType = 'HOME'): number {
+  const w = getWilayaByName(wilayaName);
+  if (!w) return 800;
+  if (deliveryType === 'OFFICE') return w.officeShipping ?? w.shipping;
+  return w.shipping;
+}
+
+export function getDeliveryEta(wilayaName: string): string {
+  return getWilayaByName(wilayaName)?.eta ?? '';
 }
 
 export function getCommunesByWilaya(wilayaName: string): string[] {

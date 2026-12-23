@@ -105,7 +105,7 @@ export default function AdminOrdersPage() {
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">الزبون</div><div className="font-medium">{selected.customerName}</div><div>{selected.customerPhone}</div>{selected.customerPhone2 && <div>{selected.customerPhone2}</div>}</div>
-                <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">العنوان</div><div>{selected.wilaya} - {selected.commune}</div><div>{selected.address}</div></div>
+                <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">العنوان</div><div>{selected.wilaya} - {selected.commune}</div><div>{selected.address}</div><div className="text-xs text-teal-700 mt-1">{selected.deliveryType === 'OFFICE' ? 'استلام من مكتب التوصيل' : 'توصيل للمنزل'}</div></div>
               </div>
               <div>
                 <div className="font-medium mb-2">المنتجات</div>

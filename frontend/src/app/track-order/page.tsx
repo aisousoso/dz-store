@@ -74,7 +74,7 @@ function TrackOrderContent() {
           </div>
           <div className="grid sm:grid-cols-2 gap-3 text-sm mb-4">
             <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">العميل</div><div className="font-medium">{result.customerName}</div><div dir="ltr">{result.customerPhone}</div></div>
-            <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">العنوان</div><div>{result.wilaya} - {result.commune}</div><div className="text-slate-600 line-clamp-2">{result.address}</div></div>
+            <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-500 text-xs mb-1">العنوان</div><div>{result.wilaya} - {result.commune}</div><div className="text-slate-600 line-clamp-2">{result.address}</div><div className="text-xs text-teal-700 mt-1">{result.deliveryType === 'OFFICE' ? 'استلام من مكتب التوصيل' : 'توصيل للمنزل'}</div></div>
           </div>
           <div className="space-y-2 mb-4">
             {result.items?.map((it: any, idx: number) => (

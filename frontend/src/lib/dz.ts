@@ -1,5 +1,5 @@
-export { WILAYAS, getShippingFee, getCommunesByWilaya, getWilayaByName } from './algeria-locations';
-export type { Wilaya } from './algeria-locations';
+export { WILAYAS, getShippingFee, getDeliveryEta, getCommunesByWilaya, getWilayaByName } from './algeria-locations';
+export type { Wilaya, DeliveryType } from './algeria-locations';
 
 export const CATEGORIES: { id: string; slug: string; nameAr: string; nameFr: string; icon: string; color: string }[] = [
   { id: 'beauty', slug: 'beauty', nameAr: 'تجميل وعناية', nameFr: 'Beauté & Soins', icon: '✨', color: 'bg-pink-50 text-pink-700 border-pink-200' },

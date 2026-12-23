@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/store/cart';
 import { api, formatDzd } from '@/lib/api';
-import { WILAYAS, getCommunesByWilaya, getShippingFee } from '@/lib/dz';
+import { WILAYAS, getCommunesByWilaya, getDeliveryEta, getShippingFee, getWilayaByName } from '@/lib/dz';
 
 function isValidAlgerianPhone(phone: string) {
   return /^(?:\+?213|0)(5|6|7|2|3|4)\d{8}$/.test(phone.replace(/[\s-]/g, ''));
@@ -16,11 +16,17 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({
     customerName: '', customerPhone: '', customerPhone2: '', wilaya: '', commune: '', address: '', notes: '',
+    deliveryType: 'HOME' as 'HOME' | 'OFFICE',
   });
 
   const set = (k: string, v: string) => setForm((s) => ({ ...s, [k]: v }));
   const communes = form.wilaya ? getCommunesByWilaya(form.wilaya) : [];
-  const shippingFee = form.wilaya ? getShippingFee(form.wilaya) : 0;
+  const selectedWilaya = form.wilaya ? getWilayaByName(form.wilaya) : undefined;
+  const hasOffice = selectedWilaya?.officeShipping != null;
+  const homeFee = form.wilaya ? getShippingFee(form.wilaya, 'HOME') : 0;
+  const officeFee = form.wilaya ? getShippingFee(form.wilaya, 'OFFICE') : 0;
+  const shippingFee = form.wilaya ? getShippingFee(form.wilaya, form.deliveryType) : 0;
+  const eta = form.wilaya ? getDeliveryEta(form.wilaya) : '';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +80,10 @@ export default function CheckoutPage() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">الولاية *</label>
-            <select className="input" value={form.wilaya} onChange={(e)=>setForm((s) => ({ ...s, wilaya: e.target.value, commune: '' }))} required>
+            <select className="input" value={form.wilaya} onChange={(e)=>{
+              const w = getWilayaByName(e.target.value);
+              setForm((s) => ({ ...s, wilaya: e.target.value, commune: '', deliveryType: w?.officeShipping == null ? 'HOME' : s.deliveryType }));
+            }} required>
               <option value="">اختر الولاية</option>
               {WILAYAS.map((w) => <option key={w.code} value={w.name}>{w.code} - {w.name}</option>)}
             </select>
@@ -89,6 +98,26 @@ export default function CheckoutPage() {
           <div className="md:col-span-2">
             <label className="block text-sm font-medium mb-1">العنوان الكامل *</label>
             <input className="input" value={form.address} onChange={(e)=>set('address', e.target.value)} required />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium mb-1">طريقة التوصيل *</label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className={`flex items-center justify-between gap-2 rounded-xl border p-3 cursor-pointer text-sm ${form.deliveryType === 'HOME' ? 'border-teal-600 bg-teal-50' : 'border-slate-200'} ${!form.wilaya ? 'opacity-60 cursor-not-allowed' : ''}`}>
+                <span className="flex items-center gap-2">
+                  <input type="radio" name="deliveryType" value="HOME" checked={form.deliveryType === 'HOME'} disabled={!form.wilaya} onChange={()=>set('deliveryType', 'HOME')} />
+                  <span>توصيل للمنزل</span>
+                </span>
+                <span className="font-bold">{formatDzd(homeFee)}</span>
+              </label>
+              <label className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-sm ${hasOffice ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'} ${form.deliveryType === 'OFFICE' ? 'border-teal-600 bg-teal-50' : 'border-slate-200'}`}>
+                <span className="flex items-center gap-2">
+                  <input type="radio" name="deliveryType" value="OFFICE" checked={form.deliveryType === 'OFFICE'} disabled={!hasOffice} onChange={()=>set('deliveryType', 'OFFICE')} />
+                  <span>مكتب التوصيل</span>
+                </span>
+                <span className="font-bold">{hasOffice ? formatDzd(officeFee) : 'غير متوفر'}</span>
+              </label>
+            </div>
+            {eta && <div className="text-xs text-slate-500 mt-2">مدة التوصيل المتوقعة: {eta}</div>}
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium mb-1">ملاحظات (اختياري)</label>
@@ -109,7 +138,8 @@ export default function CheckoutPage() {
         </div>
         <div className="border-t border-slate-200 pt-3 space-y-2 text-sm">
           <div className="flex justify-between"><span className="text-slate-600">المواد</span><span>{formatDzd(total())}</span></div>
-          <div className="flex justify-between"><span className="text-slate-600">التوصيل {form.wilaya ? `(${form.wilaya})` : ''}</span><span>{formatDzd(shippingFee)}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-slate-600">التوصيل {form.wilaya ? `(${form.deliveryType === 'OFFICE' ? 'مكتب التوصيل' : 'للمنزل'} - ${form.wilaya})` : ''}</span><span>{formatDzd(shippingFee)}</span></div>
+          {eta && <div className="text-xs text-slate-500">المدة المتوقعة: {eta}</div>}
         </div>
         <div className="border-t border-slate-200 mt-2 pt-3 flex justify-between font-extrabold">
           <span>الإجمالي مع التوصيل</span>

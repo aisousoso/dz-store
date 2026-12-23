@@ -86,8 +86,9 @@ export class OrdersService {
       };
     });
 
-    // Shipping fee is determined server-side from the wilaya (client value ignored).
-    const shippingFee = getShippingFeeByWilaya(dto.wilaya);
+    // Shipping fee is determined server-side from the wilaya + delivery type (client value ignored).
+    const deliveryType: 'HOME' | 'OFFICE' = dto.deliveryType === 'OFFICE' ? 'OFFICE' : 'HOME';
+    const shippingFee = getShippingFeeByWilaya(dto.wilaya, deliveryType);
     const total = subtotal + shippingFee;
 
     const order = await this.prisma.$transaction(async (tx) => {
@@ -108,6 +109,7 @@ export class OrdersService {
           wilaya: dto.wilaya.trim(),
           commune: dto.commune.trim(),
           address: dto.address.trim(),
+          deliveryType,
           notes: dto.notes?.trim() || null,
           status: 'PENDING_REVIEW',
           paymentMethod: 'COD',

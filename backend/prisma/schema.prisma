@@ -135,6 +135,7 @@ model Order {
   wilaya                String
   commune               String
   address               String
+  deliveryType          String                 @default("HOME") // HOME or OFFICE (delivery office pickup)
   notes                 String?
   status                OrderStatus            @default(PENDING_REVIEW)
   paymentMethod         PaymentMethod          @default(COD)
