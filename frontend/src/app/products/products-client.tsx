@@ -8,6 +8,8 @@ import { ShoppingBag, Search, SlidersHorizontal } from 'lucide-react';
 import { CATEGORIES } from '@/lib/dz';
 import { searchProducts } from '@/lib/demo-data';
 
+const ICONS: Record<string, string> = { beauty: '✨', fashion: '👗', home: '🏠', electronics: '📱', summer: '🏕️' };
+
 type Product = {
   id: string; name: string; slug: string; description?: string; salePrice: number | string; stockQuantity: number;
   images?: { url: string }[]; image?: string; categoryId?: string; compareAtPrice?: number;
@@ -17,6 +19,7 @@ export default function ProductsClient() {
   const sp = useSearchParams();
   const initialCategory = sp.get('category') || '';
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<{ id: string; slug: string; name: string; icon?: string }[]>(CATEGORIES.map((c) => ({ id: c.id, slug: c.slug, name: c.nameAr, icon: c.icon })));
   const [q, setQ] = useState(sp.get('q') || '');
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState('featured');
@@ -51,6 +54,17 @@ export default function ProductsClient() {
 
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [category]);
 
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    api<Array<{ id: string; slug: string; name: string }>>('/categories')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setCategories(rows.map((c) => ({ ...c, icon: ICONS[c.slug] || '📦' })));
+        }
+      })
+      .catch(() => { /* keep fallback */ });
+  }, []);
+
   const filtered = useMemo(() => {
     let list = [...products];
     if (sort === 'price-asc') list.sort((a, b) => Number(a.salePrice) - Number(b.salePrice));
@@ -80,9 +94,9 @@ export default function ProductsClient() {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm text-slate-500 inline-flex items-center gap-1"><SlidersHorizontal className="size-4" />الفئة:</span>
             <button onClick={() => setCategory('')} className={`px-3 py-1.5 rounded-full text-sm border ${category === '' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 hover:bg-slate-50'}`}>الكل</button>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <button key={c.id} onClick={() => setCategory(c.slug)} className={`px-3 py-1.5 rounded-full text-sm border ${category === c.slug ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 hover:bg-slate-50'}`}>
-                {c.icon} {c.nameAr}
+                {c.icon || '📦'} {c.name}
               </button>
             ))}
           </div>

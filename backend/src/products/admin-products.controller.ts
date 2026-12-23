@@ -30,6 +30,11 @@ export class AdminProductsController {
     return this.products.bulkPublish(body || {});
   }
 
+  @Post('bulk-category')
+  bulkCategory(@Body() body: any) {
+    return this.products.bulkAssignCategory(body || {});
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);

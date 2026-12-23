@@ -1,18 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
-import { CATEGORIES } from '@/lib/dz';
-import { Save, RefreshCw, Search, Copy, ExternalLink } from 'lucide-react';
+import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree } from 'lucide-react';
 
+type Category = { id: string; name: string; slug: string; isActive: boolean; productCount?: number };
 type ProductRow = {
   id: string;
   name: string;
   slug?: string | null;
   sku?: string | null;
   categoryId?: string | null;
-  category?: { slug?: string; name?: string } | null;
+  category?: { id?: string; slug?: string; name?: string } | null;
   costPrice: number | string;
   salePrice: number | string;
   stockQuantity: number;
@@ -26,6 +27,7 @@ const asNumber = (value: number | string | null | undefined) => Number(value ?? 
 
 export default function AdminProductsPage() {
   const [rows, setRows] = useState<ProductRow[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [loading, setLoading] = useState(true);
@@ -37,15 +39,19 @@ export default function AdminProductsPage() {
   const [bulkMargin, setBulkMargin] = useState('');
   const [bulkStock, setBulkStock] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkCategoryId, setBulkCategoryId] = useState('');
+  const [bulkCategoryBusy, setBulkCategoryBusy] = useState(false);
 
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const [response, settings] = await Promise.all([
+      const [response, settings, cats] = await Promise.all([
         api<{ items: ProductRow[] }>('/admin/products?limit=100'),
         api<Array<{ key: string; value: any }>>('/admin/settings').catch(() => []),
+        api<Category[]>('/admin/categories').catch(() => []),
       ]);
       setRows(Array.isArray(response.items) ? response.items : []);
+      setCategories(Array.isArray(cats) ? cats : []);
       const m = (settings || []).find((s) => s.key === 'marketing.socials');
       if (m?.value && typeof m.value === 'object') setMarketing((prev) => ({ ...prev, ...m.value }));
     } catch (e: any) { setError(e.message || 'تعذر تحميل المنتجات من الخادم.'); }
@@ -56,8 +62,8 @@ export default function AdminProductsPage() {
 
   const filtered = useMemo(() => rows.filter((product) => {
     const matchesText = !q.trim() || `${product.name} ${product.sku || ''}`.toLowerCase().includes(q.trim().toLowerCase());
-    const productCategory = product.category?.slug || product.categoryId || '';
-    return matchesText && (!category || productCategory === category || product.categoryId === category);
+    const productCategory = product.categoryId || '';
+    return matchesText && (!category || productCategory === category || (category === '__none__' && !productCategory));
   }), [rows, q, category]);
 
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((current) => current.map((product) => product.id === id ? { ...product, ...patch } : product));
@@ -70,9 +76,16 @@ export default function AdminProductsPage() {
     try {
       const updated = await api<ProductRow>(`/admin/products/${product.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ costPrice, salePrice, stockQuantity: Math.max(0, Math.round(asNumber(product.stockQuantity))), isActive: product.isActive, isPublished: product.isPublished }),
+        body: JSON.stringify({
+          costPrice,
+          salePrice,
+          stockQuantity: Math.max(0, Math.round(asNumber(product.stockQuantity))),
+          isActive: product.isActive,
+          isPublished: product.isPublished,
+          categoryId: product.categoryId || null,
+        }),
       });
-      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated } : row));
+      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated, categoryId: updated.categoryId ?? (product.categoryId || null) } : row));
       setMessage(`تم حفظ "${product.name}" في قاعدة البيانات.`);
     } catch (e: any) { setError(e.message || 'تعذر حفظ المنتج.'); }
     finally { setSavingId(''); }
@@ -101,7 +114,24 @@ export default function AdminProductsPage() {
     finally { setBulkBusy(false); }
   };
 
-  const categories = CATEGORIES.filter((item) => rows.some((product) => product.category?.slug === item.slug || product.categoryId === item.id));
+  const bulkAssignCategory = async () => {
+    if (!bulkCategoryId) { setError('اختر فئة أولاً للتصنيف الجماعي.'); return; }
+    const target = categories.find((c) => c.id === bulkCategoryId);
+    const ids = filtered.map((p) => p.id);
+    if (ids.length === 0) { setError('لا توجد منتجات في القائمة الحالية لتصنيفها.'); return; }
+    if (!window.confirm(`تأكيد التصنيف الجماعي:\n\nسيتم تعيين الفئة "${target?.name || ''}" لـ ${ids.length} منتج (المنتجات الظاهرة حالياً حسب البحث/الفلتر).`)) return;
+    setBulkCategoryBusy(true); setError(''); setMessage('');
+    try {
+      const result = await api<{ count: number }>('/admin/products/bulk-category', {
+        method: 'POST',
+        body: JSON.stringify({ ids, categoryId: bulkCategoryId }),
+      });
+      setMessage(`تم تصنيف ${result.count} منتجاً ضمن "${target?.name || ''}".`);
+      await load();
+    } catch (e: any) { setError(e.message || 'تعذر التصنيف الجماعي.'); }
+    finally { setBulkCategoryBusy(false); }
+  };
+
   const promoProduct = rows.find((p) => p.id === promoProductId) || null;
   const storeBase = (marketing.storeUrl || 'https://dz-store-algerie.vercel.app').replace(/\/$/, '');
   const productLink = (p: ProductRow | null) => (p?.slug ? `${storeBase}/products/${p.slug}` : storeBase);
@@ -117,9 +147,12 @@ export default function AdminProductsPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold">إدارة المنتجات والأسعار</h1>
-          <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية، ولا تُعرض منتجات تجريبية.</p>
+          <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية. صنّف المنتج ثم احفظه، أو استخدم التصنيف الجماعي.</p>
         </div>
-        <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> تحديث</button>
+        <div className="flex gap-2 flex-wrap">
+          <Link className="btn btn-outline gap-2" href="/admin/categories"><FolderTree className="size-4" /> إدارة الفئات</Link>
+          <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> تحديث</button>
+        </div>
       </div>
 
       {error && <div className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
@@ -132,17 +165,35 @@ export default function AdminProductsPage() {
         </div>
         <select className="input md:max-w-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">كل الفئات</option>
-          {categories.map((item) => <option key={item.id} value={item.slug}>{item.nameAr}</option>)}
+          <option value="__none__">بدون فئة</option>
+          {categories.map((item) => <option key={item.id} value={item.id}>{item.name}{item.isActive ? '' : ' (معطلة)'}</option>)}
         </select>
       </div>
 
       <div className="card mb-4 space-y-3 p-4">
         <div>
+          <h2 className="font-bold">تصنيف جماعي</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-600">اختر فئة ثم طبّقها على <b>المنتجات الظاهرة حالياً</b> (حسب البحث/الفلتر). مفيد لتصنيف الدفعات المستوردة بسرعة.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm">
+            <span className="text-slate-600">الفئة</span>
+            <select className="input mt-1 min-w-56" value={bulkCategoryId} onChange={(e) => setBulkCategoryId(e.target.value)}>
+              <option value="">اختر فئة...</option>
+              {categories.filter((c) => c.isActive).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-outline" disabled={bulkCategoryBusy || loading || filtered.length === 0} onClick={() => void bulkAssignCategory()}>
+            {bulkCategoryBusy ? 'جارٍ التصنيف...' : `تطبيق على ${filtered.length} منتج ظاهر`}
+          </button>
+          <Link href="/admin/categories" className="text-sm text-teal-700 hover:underline">+ إنشاء فئة جديدة</Link>
+        </div>
+      </div>
+
+      <div className="card mb-4 space-y-3 p-4">
+        <div>
           <h2 className="font-bold">نشر جماعي للمنتجات المستوردة</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-600">
-            المنتجات المستوردة من سوقلي تُحفظ كمسودة. استخدم هذا الخيار لنشرها دفعة واحدة،
-            ويمكنك اختيارياً ضبط هامش الربح ومخزون موحّد قبل النشر.
-          </p>
+          <p className="mt-1 text-xs leading-6 text-slate-600">المنتجات المستوردة من سوقلي تُحفظ كمسودة. استخدم هذا الخيار لنشرها دفعة واحدة، ويمكنك اختيارياً ضبط هامش الربح ومخزون موحّد قبل النشر.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
@@ -160,10 +211,17 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="card overflow-auto">
-        <table className="min-w-[900px] w-full text-sm">
+        <table className="min-w-[1080px] w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="p-3 text-right">المنتج</th><th className="p-3 text-right">التكلفة (دج)</th><th className="p-3 text-right">سعر البيع (دج)</th><th className="p-3 text-right">الربح</th><th className="p-3 text-right">المخزون</th><th className="p-3 text-right">النشر</th><th className="p-3 text-right">حفظ</th>
+              <th className="p-3 text-right">المنتج</th>
+              <th className="p-3 text-right">الفئة</th>
+              <th className="p-3 text-right">التكلفة (دج)</th>
+              <th className="p-3 text-right">سعر البيع (دج)</th>
+              <th className="p-3 text-right">الربح</th>
+              <th className="p-3 text-right">المخزون</th>
+              <th className="p-3 text-right">النشر</th>
+              <th className="p-3 text-right">حفظ</th>
             </tr>
           </thead>
           <tbody>
@@ -172,7 +230,13 @@ export default function AdminProductsPage() {
               const sale = asNumber(product.salePrice);
               return (
                 <tr key={product.id} className="border-t border-slate-100">
-                  <td className="p-3"><div className="font-medium">{product.name}</div>{product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}</td>
+                  <td className="p-3 min-w-[220px]"><div className="font-medium line-clamp-2">{product.name}</div>{product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}</td>
+                  <td className="p-3">
+                    <select aria-label={`فئة ${product.name}`} className="input w-44 py-1.5" value={product.categoryId || ''} onChange={(event) => updateRow(product.id, { categoryId: event.target.value || null })}>
+                      <option value="">بدون فئة</option>
+                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </td>
                   <td className="p-3"><input aria-label={`تكلفة ${product.name}`} className="input w-28 py-1.5" type="number" min="0" value={product.costPrice} onChange={(event) => updateRow(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
                   <td className="p-3"><input aria-label={`سعر بيع ${product.name}`} className="input w-32 py-1.5" type="number" min="1" value={product.salePrice} onChange={(event) => updateRow(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
                   <td className="p-3"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
@@ -182,8 +246,8 @@ export default function AdminProductsPage() {
                 </tr>
               );
             })}
-            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>لا توجد منتجات في قاعدة البيانات بعد. أضفها من مزامنة API الرسمية أو أنشئها عبر واجهة الإدارة المتصلة بالخادم.</td></tr>}
-            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={7}>جارٍ تحميل المنتجات...</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={8}>لا توجد منتجات مطابقة. أضفها من مزامنة API الرسمية أو استيراد XLSX/CSV.</td></tr>}
+            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={8}>جارٍ تحميل المنتجات...</td></tr>}
           </tbody>
         </table>
       </div>

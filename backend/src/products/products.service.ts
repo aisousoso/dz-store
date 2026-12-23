@@ -1,5 +1,5 @@
 ﻿import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -213,6 +213,31 @@ export class ProductsService {
 
   async remove(id: string) {
     return this.prisma.product.delete({ where: { id } });
+  }
+
+  /** Explicit admin-controlled bulk category assignment. */
+  async bulkAssignCategory(input: { ids?: string[]; categoryId?: string | null; onlyUncategorized?: boolean; q?: string }) {
+    const ids = Array.isArray(input.ids) ? input.ids.filter(Boolean).slice(0, 3000) : [];
+    const categoryId = input.categoryId ? String(input.categoryId) : null;
+    if (categoryId) {
+      const cat = await this.prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+      if (!cat) throw new BadRequestException('الفئة المحددة غير موجودة.');
+    }
+    const where: Prisma.ProductWhereInput = ids.length > 0
+      ? { id: { in: ids } }
+      : {
+          ...(input.onlyUncategorized ? { categoryId: null } : {}),
+          ...(input.q
+            ? {
+                OR: [
+                  { name: { contains: input.q, mode: 'insensitive' } },
+                  { description: { contains: input.q, mode: 'insensitive' } },
+                  { sku: { contains: input.q, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+        };
+    return this.prisma.product.updateMany({ where, data: { categoryId } });
   }
 
   /** Explicit admin-controlled bulk publish (never triggered automatically). */
