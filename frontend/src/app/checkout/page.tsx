@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/store/cart';
 import { api, formatDzd } from '@/lib/api';
-
-const WILAYAS = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون','برج باجي مختار','أولاد جلال','بني عباس','إن صالح','إن قزام','تقرت','جانت','المغير','المنيعة'];
+import { WILAYAS, getCommunesByWilaya, getShippingFee } from '@/lib/dz';
 
 function isValidAlgerianPhone(phone: string) {
   return /^(?:\+?213|0)(5|6|7|2|3|4)\d{8}$/.test(phone.replace(/[\s-]/g, ''));
@@ -20,6 +19,8 @@ export default function CheckoutPage() {
   });
 
   const set = (k: string, v: string) => setForm((s) => ({ ...s, [k]: v }));
+  const communes = form.wilaya ? getCommunesByWilaya(form.wilaya) : [];
+  const shippingFee = form.wilaya ? getShippingFee(form.wilaya) : 0;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +35,7 @@ export default function CheckoutPage() {
       const idempotencyKey = 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
       const payload = {
         ...form,
+        shippingFee,
         idempotencyKey,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       };
@@ -72,14 +74,17 @@ export default function CheckoutPage() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">الولاية *</label>
-            <select className="input" value={form.wilaya} onChange={(e)=>set('wilaya', e.target.value)} required>
+            <select className="input" value={form.wilaya} onChange={(e)=>setForm((s) => ({ ...s, wilaya: e.target.value, commune: '' }))} required>
               <option value="">اختر الولاية</option>
-              {WILAYAS.map((w) => <option key={w} value={w}>{w}</option>)}
+              {WILAYAS.map((w) => <option key={w.code} value={w.name}>{w.code} - {w.name}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">البلدية *</label>
-            <input className="input" value={form.commune} onChange={(e)=>set('commune', e.target.value)} required />
+            <select className="input" value={form.commune} onChange={(e)=>set('commune', e.target.value)} disabled={!form.wilaya} required>
+              <option value="">{form.wilaya ? 'اختر البلدية' : 'اختر الولاية أولاً'}</option>
+              {communes.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium mb-1">العنوان الكامل *</label>
@@ -102,9 +107,13 @@ export default function CheckoutPage() {
             </div>
           ))}
         </div>
-        <div className="border-t border-slate-200 pt-3 flex justify-between font-extrabold">
-          <span>الإجمالي</span>
-          <span className="text-teal-800">{formatDzd(total())}</span>
+        <div className="border-t border-slate-200 pt-3 space-y-2 text-sm">
+          <div className="flex justify-between"><span className="text-slate-600">المواد</span><span>{formatDzd(total())}</span></div>
+          <div className="flex justify-between"><span className="text-slate-600">التوصيل {form.wilaya ? `(${form.wilaya})` : ''}</span><span>{formatDzd(shippingFee)}</span></div>
+        </div>
+        <div className="border-t border-slate-200 mt-2 pt-3 flex justify-between font-extrabold">
+          <span>الإجمالي مع التوصيل</span>
+          <span className="text-teal-800">{formatDzd(total() + shippingFee)}</span>
         </div>
       </div>
     </div>

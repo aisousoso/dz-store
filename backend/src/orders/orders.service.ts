@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { getShippingFeeByWilaya } from './shipping.js';
 
 function makeOrderNumber() {
   const d = new Date();
@@ -76,7 +77,8 @@ export class OrdersService {
       };
     });
 
-    const shippingFee = Number(dto.shippingFee || 0);
+    // Shipping fee is determined server-side from the wilaya (client value ignored).
+    const shippingFee = getShippingFeeByWilaya(dto.wilaya);
     const total = subtotal + shippingFee;
 
     const order = await this.prisma.$transaction(async (tx) => {
