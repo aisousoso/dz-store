@@ -13,6 +13,14 @@ export class SyncController {
     return this.sync.importProducts(user.id);
   }
 
+  @Post('import-file')
+  importFile(
+    @Body() body: { csv: string; filename?: string; mode?: string; defaultMarginPercent?: number },
+    @CurrentUser() user: any,
+  ) {
+    return this.sync.importFromFile(body, user.id);
+  }
+
   @Post('prices-stock')
   syncPricesStock(@CurrentUser() user: any) {
     return this.sync.syncPricesAndStock(user.id);

@@ -5,6 +5,7 @@ import { SupplierService } from '../supplier/supplier.service.js';
 import { ProductsService } from '../products/products.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { parseCsv, pick, parseNumber, CSV_ALIASES } from './csv.js';
 
 @Injectable()
 export class SyncService {
@@ -224,6 +225,192 @@ export class SyncService {
       await this.prisma.syncLog.update({ where: { id: log.id }, data: { status: 'FAILED', finishedAt: new Date(), error: e?.message || String(e) } });
       throw e;
     }
+  }
+
+  /**
+   * Imports a CSV file exported manually by the store admin from Sawa9ly.
+   * No network calls, no scraping, no simulated supplier API.
+   */
+  async importFromFile(
+    input: { csv?: string; filename?: string; mode?: string; defaultMarginPercent?: number },
+    actorId?: string,
+  ) {
+    if (!input || typeof input.csv !== 'string' || !input.csv.trim()) {
+      throw new BadRequestException('الملف فارغ أو غير صالح.');
+    }
+    if (input.csv.length > 500_000) {
+      throw new BadRequestException('حجم الملف يتجاوز 500 كيلوبايت.');
+    }
+    const mode = input.mode === 'prices_stock' ? 'prices_stock' : 'catalog';
+    const marginPct = Math.min(200, Math.max(1, Number(input.defaultMarginPercent) || 20));
+    const parsed = parseCsv(input.csv);
+    if (parsed.headers.length === 0) {
+      throw new BadRequestException('لم يتم العثور على صف العناوين في الملف.');
+    }
+    if (parsed.rows.length === 0) {
+      throw new BadRequestException('الملف لا يحتوي على صفوف بيانات.');
+    }
+    if (parsed.rows.length > 500) {
+      throw new BadRequestException('الحد الأقصى 500 صف في كل استيراد.');
+    }
+
+    const log = await this.prisma.syncLog.create({
+      data: {
+        source: 'SAWA9LY_MANUAL_EXPORT',
+        type: mode === 'prices_stock' ? 'MANUAL_FILE_PRICE_STOCK' : 'MANUAL_FILE_PRODUCT_IMPORT',
+        status: 'RUNNING',
+        triggeredBy: actorId || 'system',
+        metadata: { filename: input.filename || 'import.csv', mode, rows: parsed.rows.length },
+      },
+    });
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    let failed = 0;
+    const errors: string[] = [];
+
+    for (let index = 0; index < parsed.rows.length; index++) {
+      const row = parsed.rows[index];
+      const line = index + 2;
+      const sid = pick(row, CSV_ALIASES.supplierProductId);
+      let status = 'SUCCESS';
+      let message = '';
+      let productId: string | null = null;
+
+      try {
+        if (!sid) throw new Error('عمود معرف المنتج (supplierProductId) مفقود');
+        const existing = await this.prisma.product.findFirst({
+          where: { supplierSource: 'SAWA9LY', supplierProductId: sid },
+        });
+        const cost = parseNumber(pick(row, CSV_ALIASES.costPrice));
+        const sale = parseNumber(pick(row, CSV_ALIASES.salePrice));
+        const stock = parseNumber(pick(row, CSV_ALIASES.stockQuantity));
+
+        if (mode === 'prices_stock') {
+          if (!existing) {
+            skipped++;
+            status = 'SKIPPED';
+            message = 'المنتج غير موجود في قاعدة البيانات (وضع تحديث فقط)';
+          } else {
+            if (cost == null && sale == null && stock == null) {
+              throw new Error('لا توجد أسعار أو مخزون في هذا الصف');
+            }
+            const finalCost = cost ?? Number(existing.costPrice);
+            let finalSale: number | null = sale;
+            if (finalSale != null && finalSale <= finalCost) {
+              throw new Error('سعر البيع أقل من أو يساوي التكلفة');
+            }
+            if (finalSale == null && cost != null) {
+              finalSale = this.products.computeSalePrice(
+                finalCost,
+                (existing.marginType as any) || 'PERCENT',
+                Number(existing.marginValue) || marginPct,
+              );
+            }
+            const saved = await this.prisma.product.update({
+              where: { id: existing.id },
+              data: {
+                ...(cost != null ? { costPrice: new Prisma.Decimal(finalCost) } : {}),
+                ...(finalSale != null ? { salePrice: new Prisma.Decimal(finalSale) } : {}),
+                ...(stock != null ? { stockQuantity: Math.max(0, Math.round(stock)) } : {}),
+                lastSyncedAt: new Date(),
+                syncError: null,
+              },
+            });
+            productId = saved.id;
+            updated++;
+            message = 'تم تحديث السعر/المخزون';
+          }
+        } else {
+          const name = pick(row, CSV_ALIASES.name) || existing?.name || '';
+          if (!name) throw new Error('اسم المنتج مفقود');
+          if (!existing && cost == null && sale == null) {
+            throw new Error('يلزم سعر التكلفة أو سعر البيع للمنتج الجديد');
+          }
+          const finalCost = cost ?? (existing ? Number(existing.costPrice) : 0);
+          let finalSale = sale;
+          let note = '';
+          if (finalSale == null) {
+            finalSale = this.products.computeSalePrice(
+              finalCost,
+              'PERCENT',
+              existing ? Number(existing.marginValue) || marginPct : marginPct,
+            );
+          } else if (finalSale <= finalCost) {
+            finalSale = this.products.computeSalePrice(finalCost, 'PERCENT', marginPct);
+            note = 'تم تصحيح سعر البيع لأنه كان أقل من التكلفة؛ راجع هامش الربح.';
+          }
+          const finalStock = stock != null ? Math.max(0, Math.round(stock)) : (existing?.stockQuantity ?? 0);
+          const baseData = {
+            name,
+            costPrice: new Prisma.Decimal(finalCost),
+            salePrice: new Prisma.Decimal(finalSale),
+            stockQuantity: finalStock,
+            supplierSku: pick(row, CSV_ALIASES.supplierSku) || existing?.supplierSku || null,
+            description: pick(row, CSV_ALIASES.description) || existing?.description || null,
+            supplierUrl: pick(row, CSV_ALIASES.supplierUrl) || existing?.supplierUrl || null,
+            lastSyncedAt: new Date(),
+            syncError: null,
+          };
+
+          if (existing) {
+            const saved = await this.prisma.product.update({ where: { id: existing.id }, data: baseData });
+            productId = saved.id;
+            updated++;
+            message = note || 'تم تحديث المنتج';
+          } else {
+            const img = pick(row, CSV_ALIASES.imageUrl);
+            const saved = await this.prisma.product.create({
+              data: {
+                ...baseData,
+                slug: this.products.slugify(`${name}-${sid}`),
+                supplierSource: 'SAWA9LY',
+                supplierProductId: sid,
+                marginType: 'PERCENT',
+                marginValue: new Prisma.Decimal(marginPct),
+                isActive: true,
+                isPublished: false,
+                ...(img ? { images: { create: [{ url: img, sortOrder: 0 }] } } : {}),
+              },
+            });
+            productId = saved.id;
+            created++;
+            message = note || 'تم إنشاء المنتج (مسودة بانتظار النشر)';
+          }
+        }
+      } catch (e: any) {
+        failed++;
+        status = 'FAILED';
+        message = e?.message || String(e);
+        if (errors.length < 20) errors.push(`سطر ${line}: ${message}`);
+      }
+
+      await this.prisma.syncLogItem.create({
+        data: {
+          syncLogId: log.id,
+          productId,
+          supplierProductId: sid || null,
+          status,
+          message,
+          payload: row as any,
+        },
+      });
+    }
+
+    const summary = `استيراد يدوي: إنشاء ${created}، تحديث ${updated}، تخطي ${skipped}، فشل ${failed} من أصل ${parsed.rows.length}`;
+    await this.prisma.syncLog.update({
+      where: { id: log.id },
+      data: { status: failed ? 'FAILED' : 'SUCCESS', finishedAt: new Date(), summary },
+    });
+    await this.audit.log({
+      actorId,
+      action: 'MANUAL_FILE_IMPORTED',
+      entityType: 'SyncLog',
+      entityId: log.id,
+      after: { summary, mode, filename: input.filename || 'import.csv' },
+    });
+    return { ok: failed === 0, summary, logId: log.id, created, updated, skipped, failed, errors };
   }
 
   async listLogs() {
