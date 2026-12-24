@@ -4,8 +4,8 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { MaintenancePage } from "@/components/maintenance";
 
-// Temporary maintenance switch. Set to false (or remove) to restore the site.
-const MAINTENANCE_MODE = true;
+// Temporary maintenance switch. Set to true to show the maintenance page.
+const MAINTENANCE_MODE = false;
 
 const cairo = Cairo({
   variable: "--font-cairo",
