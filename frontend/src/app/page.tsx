@@ -39,6 +39,14 @@ const steps = [
   { n: '3', title: 'استلم وادفع', desc: 'استلم طلبك عند الباب وادفع عند الاستلام.' },
 ];
 
+const CATEGORY_IMAGES: Record<string, string> = {
+  beauty: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
+  fashion: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80',
+  home: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=800&q=80',
+  electronics: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80',
+  summer: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+};
+
 export default async function Home() {
   const featured = await getFeaturedProducts();
 
@@ -155,18 +163,32 @@ export default async function Home() {
           </Link>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {CATEGORIES.map((c) => (
-            <Link key={c.id} href={`/products?category=${c.slug}`} className="group card p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
-              <div className={`size-14 rounded-2xl flex items-center justify-center text-2xl mb-4 ${c.color}`}>
-                {c.icon}
-              </div>
-              <div className="font-extrabold text-slate-900">{c.nameAr}</div>
-              <div className="text-xs text-slate-500 mt-1">{c.nameFr}</div>
-              <div className="mt-4 text-xs font-semibold text-teal-700 inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
-                تصفّح <ChevronLeft className="size-3.5" />
-              </div>
-            </Link>
-          ))}
+          {CATEGORIES.map((c) => {
+            const img = CATEGORY_IMAGES[c.slug];
+            return (
+              <Link key={c.id} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
+                <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
+                  {img ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={img} alt={c.nameAr} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
+                  ) : (
+                    <div className={`w-full h-full flex items-center justify-center text-4xl ${c.color}`}>{c.icon}</div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+                  <div className="absolute top-3 right-3 size-10 rounded-xl bg-white/90 backdrop-blur flex items-center justify-center text-lg shadow-sm">
+                    {c.icon}
+                  </div>
+                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
+                    <div className="font-extrabold text-base leading-6">{c.nameAr}</div>
+                    <div className="text-xs text-white/80 mt-1">{c.nameFr}</div>
+                    <div className="mt-3 text-xs font-semibold inline-flex items-center gap-1 text-teal-100">
+                      تصفّح الآن <ChevronLeft className="size-3.5" />
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
