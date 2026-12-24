@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
-import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree } from 'lucide-react';
+import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree, ImagePlus, Trash2, X } from 'lucide-react';
 
 type Category = { id: string; name: string; slug: string; isActive: boolean; productCount?: number };
+type ProductImage = { id?: string; url: string; sortOrder?: number };
 type ProductRow = {
   id: string;
   name: string;
@@ -14,6 +15,7 @@ type ProductRow = {
   sku?: string | null;
   categoryId?: string | null;
   category?: { id?: string; slug?: string; name?: string } | null;
+  images?: ProductImage[];
   costPrice: number | string;
   salePrice: number | string;
   stockQuantity: number;
@@ -41,6 +43,9 @@ export default function AdminProductsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkCategoryId, setBulkCategoryId] = useState('');
   const [bulkCategoryBusy, setBulkCategoryBusy] = useState(false);
+  const [imageEditorId, setImageEditorId] = useState('');
+  const [imageDraft, setImageDraft] = useState<string[]>([]);
+  const [newImageUrl, setNewImageUrl] = useState('');
 
   const load = async () => {
     setLoading(true); setError('');
@@ -78,6 +83,36 @@ export default function AdminProductsPage() {
   }), [rows, q, category]);
 
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((current) => current.map((product) => product.id === id ? { ...product, ...patch } : product));
+
+  const openImageEditor = (product: ProductRow) => {
+    setImageEditorId(product.id);
+    setImageDraft((product.images || []).map((img) => img.url).filter(Boolean));
+    setNewImageUrl('');
+    setError('');
+  };
+
+  const addImageUrl = () => {
+    const url = newImageUrl.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) { setError('رابط الصورة يجب أن يبدأ بـ https://'); return; }
+    setImageDraft((prev) => prev.includes(url) ? prev : [...prev, url]);
+    setNewImageUrl('');
+    setError('');
+  };
+
+  const saveImages = async (product: ProductRow) => {
+    setSavingId(product.id); setError(''); setMessage('');
+    try {
+      const updated = await api<ProductRow>(`/admin/products/${product.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ images: imageDraft }),
+      });
+      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated, images: updated.images ?? imageDraft.map((url, i) => ({ url, sortOrder: i })) } : row));
+      setImageEditorId('');
+      setMessage(`تم حفظ صور "${product.name}".`);
+    } catch (e: any) { setError(e.message || 'تعذر حفظ الصور.'); }
+    finally { setSavingId(''); }
+  };
 
   const save = async (product: ProductRow) => {
     const costPrice = asNumber(product.costPrice);
@@ -226,6 +261,7 @@ export default function AdminProductsPage() {
           <thead className="bg-slate-50 text-slate-600">
             <tr>
               <th className="p-3 text-right">المنتج</th>
+              <th className="p-3 text-right">الصورة</th>
               <th className="p-3 text-right">الفئة</th>
               <th className="p-3 text-right">التكلفة (دج)</th>
               <th className="p-3 text-right">سعر البيع (دج)</th>
@@ -243,6 +279,19 @@ export default function AdminProductsPage() {
                 <tr key={product.id} className="border-t border-slate-100">
                   <td className="p-3 min-w-[220px]"><div className="font-medium line-clamp-2">{product.name}</div>{product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}</td>
                   <td className="p-3">
+                    <div className="flex items-center gap-2">
+                      {product.images?.[0]?.url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={product.images[0].url} alt={product.name} className="size-12 rounded-lg object-cover border border-slate-200 bg-slate-100" />
+                      ) : (
+                        <div className="size-12 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 text-xs">لا صورة</div>
+                      )}
+                      <button type="button" className="btn btn-outline px-2 py-2 text-xs" onClick={() => openImageEditor(product)} title="إدارة صور المنتج">
+                        <ImagePlus className="size-4" />
+                      </button>
+                    </div>
+                  </td>
+                  <td className="p-3">
                     <select aria-label={`فئة ${product.name}`} className="input w-44 py-1.5" value={product.categoryId || ''} onChange={(event) => updateRow(product.id, { categoryId: event.target.value || null })}>
                       <option value="">بدون فئة</option>
                       {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -257,11 +306,64 @@ export default function AdminProductsPage() {
                 </tr>
               );
             })}
-            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={8}>لا توجد منتجات مطابقة. أضفها من مزامنة API الرسمية أو استيراد XLSX/CSV.</td></tr>}
-            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={8}>جارٍ تحميل المنتجات...</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>لا توجد منتجات مطابقة. أضفها من مزامنة API الرسمية أو استيراد XLSX/CSV.</td></tr>}
+            {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>جارٍ تحميل المنتجات...</td></tr>}
           </tbody>
         </table>
       </div>
+
+      {imageEditorId && (() => {
+        const product = rows.find((p) => p.id === imageEditorId);
+        if (!product) return null;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setImageEditorId('')}>
+            <div className="card w-full max-w-2xl max-h-[90vh] overflow-auto p-5 bg-white" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="font-bold text-lg">صور المنتج</h2>
+                  <p className="text-sm text-slate-600 mt-1 line-clamp-2">{product.name}</p>
+                </div>
+                <button className="btn btn-outline px-2 py-2" onClick={() => setImageEditorId('')}><X className="size-4" /></button>
+              </div>
+
+              <div className="space-y-3">
+                {imageDraft.length === 0 && <div className="text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl p-4">لا توجد صور. أضف رابط صورة أدناه.</div>}
+                {imageDraft.map((url, idx) => (
+                  <div key={`${url}-${idx}`} className="flex items-center gap-3 border border-slate-200 rounded-xl p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" className="size-16 rounded-lg object-cover bg-slate-100 border border-slate-200" onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = '0.3'; }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-slate-500 mb-1">{idx === 0 ? 'الصورة الرئيسية' : `صورة ${idx + 1}`}</div>
+                      <div className="text-xs break-all text-slate-700" dir="ltr">{url}</div>
+                    </div>
+                    <div className="flex gap-1">
+                      <button type="button" className="btn btn-outline px-2 py-1 text-xs" disabled={idx === 0} onClick={() => setImageDraft((arr) => { const c = [...arr]; [c[idx - 1], c[idx]] = [c[idx], c[idx - 1]]; return c; })}>↑</button>
+                      <button type="button" className="btn btn-outline px-2 py-1 text-xs" disabled={idx === imageDraft.length - 1} onClick={() => setImageDraft((arr) => { const c = [...arr]; [c[idx + 1], c[idx]] = [c[idx], c[idx + 1]]; return c; })}>↓</button>
+                      <button type="button" className="btn btn-outline px-2 py-1 text-red-700 border-red-200" onClick={() => setImageDraft((arr) => arr.filter((_, i) => i !== idx))}><Trash2 className="size-4" /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 border-t border-slate-200 pt-4">
+                <label className="block text-sm font-medium mb-1">إضافة صورة برابط (URL)</label>
+                <div className="flex gap-2">
+                  <input className="input flex-1" dir="ltr" placeholder="https://..." value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addImageUrl(); } }} />
+                  <button type="button" className="btn btn-outline" onClick={addImageUrl}>إضافة</button>
+                </div>
+                <p className="text-xs text-slate-500 mt-2">استخدم رابط صورة مباشر (من Sawa9ly أو أي مصدر عام). الصورة الأولى هي الصورة الرئيسية.</p>
+              </div>
+
+              <div className="mt-5 flex gap-2 justify-end">
+                <button type="button" className="btn btn-outline" onClick={() => setImageEditorId('')}>إلغاء</button>
+                <button type="button" className="btn btn-primary" disabled={savingId === product.id} onClick={() => void saveImages(product)}>
+                  {savingId === product.id ? 'جارٍ الحفظ...' : 'حفظ الصور'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="card mt-6 p-5">
         <div className="mb-4">
