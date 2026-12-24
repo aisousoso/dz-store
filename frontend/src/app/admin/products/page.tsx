@@ -137,6 +137,17 @@ export default function AdminProductsPage() {
     finally { setSavingId(''); }
   };
 
+  const removeProduct = async (product: ProductRow) => {
+    if (!window.confirm(`حذف المنتج "${product.name}" نهائياً؟\nلا يمكن التراجع عن هذا الإجراء.`)) return;
+    setSavingId(product.id); setError(''); setMessage('');
+    try {
+      await api(`/admin/products/${product.id}`, { method: 'DELETE' });
+      setRows((current) => current.filter((row) => row.id !== product.id));
+      setMessage(`تم حذف "${product.name}".`);
+    } catch (e: any) { setError(e.message || 'تعذر حذف المنتج.'); }
+    finally { setSavingId(''); }
+  };
+
   const bulkPublish = async () => {
     const details = [
       'سيتم نشر جميع المنتجات المسودة في المتجر (تظهر في /products).',
@@ -256,7 +267,12 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="card overflow-hidden">
+        <div className="px-4 py-2 border-b border-slate-200 bg-slate-50 text-xs text-slate-500 flex items-center justify-between gap-2">
+          <span>عدد المنتجات الظاهرة: {filtered.length}</span>
+          <span>اسحب الجدول أفقياً لرؤية كل الأعمدة ← →</span>
+        </div>
+        <div className="overflow-x-auto overflow-y-visible">
         <table className="w-full min-w-[1180px] text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
@@ -268,7 +284,7 @@ export default function AdminProductsPage() {
               <th className="p-2 text-right w-[100px]">الربح</th>
               <th className="p-2 text-right w-[96px]">المخزون</th>
               <th className="p-2 text-right w-[90px]">النشر</th>
-              <th className="p-2 text-right w-[96px]">حفظ</th>
+              <th className="p-2 text-right w-[110px] sticky left-0 bg-slate-50 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.12)]">إجراءات</th>
             </tr>
           </thead>
           <tbody>
@@ -305,7 +321,12 @@ export default function AdminProductsPage() {
                   <td className="p-2 whitespace-nowrap"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
                   <td className="p-2"><input aria-label={`مخزون ${product.name}`} className="input w-full min-w-[72px] py-1.5 px-2 text-sm" type="number" min="0" value={product.stockQuantity} onChange={(event) => updateRow(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
                   <td className="p-2"><label className="flex items-center gap-1.5 whitespace-nowrap text-sm"><input type="checkbox" checked={product.isPublished} onChange={(event) => updateRow(product.id, { isPublished: event.target.checked })} />{product.isPublished ? 'منشور' : 'مسودة'}</label></td>
-                  <td className="p-2"><button className="btn btn-primary gap-1 px-2.5 py-2 text-sm whitespace-nowrap" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? '...' : 'حفظ'}</button></td>
+                  <td className="p-2 sticky left-0 bg-white shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.12)]">
+                    <div className="flex flex-col gap-1.5">
+                      <button className="btn btn-primary gap-1 px-2.5 py-2 text-sm whitespace-nowrap justify-center" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? '...' : 'حفظ'}</button>
+                      <button className="btn btn-outline gap-1 px-2.5 py-2 text-sm whitespace-nowrap justify-center text-red-700 border-red-200 hover:bg-red-50" onClick={() => void removeProduct(product)} disabled={savingId === product.id}><Trash2 className="size-4" />حذف</button>
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -313,6 +334,7 @@ export default function AdminProductsPage() {
             {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>جارٍ تحميل المنتجات...</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
 
       {imageEditorId && (() => {
