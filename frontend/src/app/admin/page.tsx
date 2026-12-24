@@ -5,7 +5,7 @@ import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
 import {
   Package, ShoppingCart, Clock, TrendingUp, ArrowLeft, Plus, FolderTree,
-  Truck, Share2, Bot, CheckCircle2, AlertCircle, RefreshCw, Eye
+  Truck, Share2, Bot, CheckCircle2, AlertCircle, RefreshCw, Eye, Globe
 } from 'lucide-react';
 
 type Summary = {
@@ -87,6 +87,7 @@ export default function AdminDashboard() {
     { href: '/admin/categories', label: 'التصنيفات', desc: 'تنظيم فئات المنتجات', icon: FolderTree },
     { href: '/admin/shipping', label: 'أسعار التوصيل', desc: 'أسعار الولايات', icon: Truck },
     { href: '/admin/marketing', label: 'التسويق', desc: 'روابط ونصوص ترويجية', icon: Share2 },
+    { href: '/admin/landing', label: 'صفحة هبوط', desc: 'إنشاء صفحة هبوط عبر Google Sites', icon: Globe },
     { href: '/admin/agents', label: 'وكلاء المتجر', desc: 'الأتمتة والتقارير', icon: Bot },
   ];
 
