@@ -13,6 +13,7 @@ type ProductRow = {
   name: string;
   slug?: string | null;
   sku?: string | null;
+  description?: string | null;
   categoryId?: string | null;
   category?: { id?: string; slug?: string; name?: string } | null;
   images?: ProductImage[];
@@ -46,6 +47,7 @@ export default function AdminProductsPage() {
   const [imageEditorId, setImageEditorId] = useState('');
   const [imageDraft, setImageDraft] = useState<string[]>([]);
   const [newImageUrl, setNewImageUrl] = useState('');
+  const [descriptionDraft, setDescriptionDraft] = useState('');
 
   const load = async () => {
     setLoading(true); setError('');
@@ -88,6 +90,7 @@ export default function AdminProductsPage() {
     setImageEditorId(product.id);
     setImageDraft((product.images || []).map((img) => img.url).filter(Boolean));
     setNewImageUrl('');
+    setDescriptionDraft(product.description || '');
     setError('');
   };
 
@@ -105,12 +108,12 @@ export default function AdminProductsPage() {
     try {
       const updated = await api<ProductRow>(`/admin/products/${product.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ images: imageDraft }),
+        body: JSON.stringify({ images: imageDraft, description: descriptionDraft }),
       });
-      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated, images: updated.images ?? imageDraft.map((url, i) => ({ url, sortOrder: i })) } : row));
+      setRows((current) => current.map((row) => row.id === product.id ? { ...row, ...updated, images: updated.images ?? imageDraft.map((url, i) => ({ url, sortOrder: i })), description: updated.description ?? descriptionDraft } : row));
       setImageEditorId('');
-      setMessage(`تم حفظ صور "${product.name}".`);
-    } catch (e: any) { setError(e.message || 'تعذر حفظ الصور.'); }
+      setMessage(`تم حفظ صور ووصف "${product.name}".`);
+    } catch (e: any) { setError(e.message || 'تعذر حفظ الصور/الوصف.'); }
     finally { setSavingId(''); }
   };
 
@@ -345,7 +348,7 @@ export default function AdminProductsPage() {
             <div className="card w-full max-w-2xl max-h-[90vh] overflow-auto p-5 bg-white" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-start justify-between gap-3 mb-4">
                 <div>
-                  <h2 className="font-bold text-lg">صور المنتج</h2>
+                  <h2 className="font-bold text-lg">صور ووصف المنتج</h2>
                   <p className="text-sm text-slate-600 mt-1 line-clamp-2">{product.name}</p>
                 </div>
                 <button className="btn btn-outline px-2 py-2" onClick={() => setImageEditorId('')}><X className="size-4" /></button>
@@ -379,10 +382,16 @@ export default function AdminProductsPage() {
                 <p className="text-xs text-slate-500 mt-2">استخدم رابط صورة مباشر (من Sawa9ly أو أي مصدر عام). الصورة الأولى هي الصورة الرئيسية.</p>
               </div>
 
+              <div className="mt-4 border-t border-slate-200 pt-4">
+                <label className="block text-sm font-medium mb-1">وصف المنتج</label>
+                <textarea className="input min-h-[140px]" placeholder="اكتب وصف المنتج الذي سيظهر للزبون..." value={descriptionDraft} onChange={(e) => setDescriptionDraft(e.target.value)} />
+                <p className="text-xs text-slate-500 mt-2">هذا الوصف يظهر في صفحة المنتج للزبون.</p>
+              </div>
+
               <div className="mt-5 flex gap-2 justify-end">
                 <button type="button" className="btn btn-outline" onClick={() => setImageEditorId('')}>إلغاء</button>
                 <button type="button" className="btn btn-primary" disabled={savingId === product.id} onClick={() => void saveImages(product)}>
-                  {savingId === product.id ? 'جارٍ الحفظ...' : 'حفظ الصور'}
+                  {savingId === product.id ? 'جارٍ الحفظ...' : 'حفظ الصور والوصف'}
                 </button>
               </div>
             </div>
