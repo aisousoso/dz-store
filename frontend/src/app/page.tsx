@@ -197,10 +197,7 @@ export default async function Home() {
               <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={c.image} alt={c.name} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-                <div className="absolute top-3 right-3 size-10 rounded-xl bg-white/90 backdrop-blur flex items-center justify-center text-lg shadow-sm">
-                  {c.icon}
-                </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                 <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
                   <div className="font-extrabold text-base md:text-lg leading-7">{c.name}</div>
                   <div className="text-xs text-white/80 mt-1">{c.sub}</div>
