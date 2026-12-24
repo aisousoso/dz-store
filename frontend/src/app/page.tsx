@@ -62,9 +62,16 @@ const HOME_CATEGORIES = [
   },
   {
     slug: 'summer',
-    name: 'مستلزمات صيفية ومطبخ',
-    sub: 'Summer & Kitchen',
+    name: 'مستلزمات صيفية',
+    sub: 'Summer Essentials',
     icon: '🏕️',
+    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    slug: 'kitchen',
+    name: 'مطبخ',
+    sub: 'Kitchen',
+    icon: '🍳',
     image: 'https://images.unsplash.com/photo-1556911220-bffba0dcb6e7?auto=format&fit=crop&w=800&q=80',
   },
 ];
@@ -184,7 +191,7 @@ export default async function Home() {
             عرض كل المنتجات <ChevronLeft className="size-4" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {HOME_CATEGORIES.map((c) => (
             <Link key={c.slug + c.name} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
               <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
