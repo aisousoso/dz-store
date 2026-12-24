@@ -85,10 +85,9 @@ export class AgentsService implements OnModuleInit, OnModuleDestroy {
       running: this.running,
       intervalMinutes: rules.intervalMinutes,
       llmEnabled: false,
-      supplierDispatchAllowed: false,
       note:
-        'وكلاء حتميون بالقواعد فقط: لا مفتاح ذكاء اصطناعي، لا scraping، لا إرسال للمورد، ولا بيانات تجريبية. ' +
-        'الموافقة على الإرسال للمورد تظل إجراءً إدارياً منفصلاً.',
+        'وكلاء حتميون بالقواعد فقط: لا مفتاح ذكاء اصطناعي ولا بيانات تجريبية. ' +
+        'كل إجراء يُسجَّل في سجل العمليات.',
       roles: [
         {
           key: 'pricing',
@@ -100,7 +99,7 @@ export class AgentsService implements OnModuleInit, OnModuleDestroy {
           key: 'orders',
           label: 'فرز الطلبات',
           enabled: rules.enabled && rules.orders.autoApprove,
-          duty: 'يتحقق من العنوان والهاتف والمبلغ والتكرار، ثم يوافق آلياً أو يضع علامة مراجعة. لا يرسل للمورد.',
+          duty: 'يتحقق من العنوان والهاتف والمبلغ والتكرار، ثم يوافق آلياً أو يضع علامة مراجعة.',
         },
         {
           key: 'support',
@@ -113,12 +112,6 @@ export class AgentsService implements OnModuleInit, OnModuleDestroy {
           label: 'التقارير والتدقيق',
           enabled: rules.enabled && rules.reports.enabled,
           duty: 'ينتج تقرير تشغيل يومي من قاعدة البيانات ويحفظه مع تنبيهات المخزون والطلبات المعلّقة.',
-        },
-        {
-          key: 'supplier',
-          label: 'مزامنة المورد',
-          enabled: false,
-          duty: 'معطّل حتى تتوفر واجهة API رسمية ومفاتيح معتمدة من Sawa9ly؛ لا scraping ولا إرسال تلقائي، وأي إرسال يبقى إجراءً إدارياً منفصلاً.',
         },
       ],
       rules,

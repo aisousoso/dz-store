@@ -8,8 +8,6 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { OrdersModule } from './orders/orders.module.js';
-import { SupplierModule } from './supplier/supplier.module.js';
-import { SyncModule } from './sync/sync.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { ReportsModule } from './reports/reports.module.js';
@@ -26,8 +24,6 @@ import { AgentsModule } from './agents/agents.module.js';
     UsersModule,
     ProductsModule,
     OrdersModule,
-    SupplierModule,
-    SyncModule,
     MessagesModule,
     AuditModule,
     ReportsModule,

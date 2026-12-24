@@ -252,8 +252,8 @@ export default function AdminProductsPage() {
 
       <div className="card mb-4 space-y-3 p-4">
         <div>
-          <h2 className="font-bold">نشر جماعي للمنتجات المستوردة</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-600">المنتجات المستوردة من سوقلي تُحفظ كمسودة. استخدم هذا الخيار لنشرها دفعة واحدة، ويمكنك اختيارياً ضبط هامش الربح ومخزون موحّد قبل النشر.</p>
+          <h2 className="font-bold">نشر جماعي للمنتجات</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-600">يمكنك نشر المنتجات المسودة دفعة واحدة، مع خيار ضبط هامش الربح أو مخزون موحّد قبل النشر.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
@@ -333,7 +333,7 @@ export default function AdminProductsPage() {
                 </tr>
               );
             })}
-            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>لا توجد منتجات مطابقة. أضفها من مزامنة API الرسمية أو استيراد XLSX/CSV.</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>لا توجد منتجات مطابقة. يمكنك إضافة المنتجات يدوياً أو استيراد ملف XLSX/CSV.</td></tr>}
             {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>جارٍ تحميل المنتجات...</td></tr>}
           </tbody>
         </table>

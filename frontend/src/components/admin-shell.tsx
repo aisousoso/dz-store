@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { LayoutDashboard, Package, ShoppingCart, RefreshCw, MessageSquare, LogOut, TrendingUp, Truck, Bot, Share2, FolderTree } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, MessageSquare, LogOut, TrendingUp, Truck, Bot, Share2, FolderTree } from 'lucide-react';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -32,7 +32,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/categories', label: 'التصنيفات', icon: FolderTree },
     { href: '/admin/pricing', label: 'محرك التسعير', icon: TrendingUp },
     { href: '/admin/shipping', label: 'أسعار التوصيل', icon: Truck },
-    { href: '/admin/sync', label: 'المزامنة والمورد', icon: RefreshCw },
     { href: '/admin/marketing', label: 'التسويق والسوشيال', icon: Share2 },
     { href: '/admin/messages', label: 'الرسائل والسجل', icon: MessageSquare },
     { href: '/admin/agents', label: 'وكلاء المتجر', icon: Bot },

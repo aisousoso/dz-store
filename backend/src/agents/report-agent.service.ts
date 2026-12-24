@@ -18,8 +18,7 @@ export class ReportAgentService {
       ordersCount,
       pendingCount,
       approvedCount,
-      pendingApprovalCount,
-      dispatchedCount,
+      shippedCount,
       deliveredCount,
       cancelledCount,
       revenueAgg,
@@ -27,14 +26,12 @@ export class ReportAgentService {
       publishedCount,
       lowStock,
       stalePending,
-      dispatchFailures,
       pendingReplies,
     ] = await Promise.all([
       this.prisma.order.count(),
       this.prisma.order.count({ where: { status: 'PENDING_REVIEW' } }),
       this.prisma.order.count({ where: { status: 'APPROVED' } }),
-      this.prisma.order.count({ where: { supplierDispatchStatus: 'PENDING_APPROVAL' } }),
-      this.prisma.order.count({ where: { supplierDispatchStatus: 'SENT' } }),
+      this.prisma.order.count({ where: { status: 'SHIPPED' } }),
       this.prisma.order.count({ where: { status: 'DELIVERED' } }),
       this.prisma.order.count({ where: { status: { in: ['CANCELLED', 'REJECTED', 'FAILED'] } } }),
       this.prisma.order.aggregate({
@@ -47,7 +44,6 @@ export class ReportAgentService {
         where: { isActive: true, isPublished: true, stockQuantity: { lte: rules.reports.lowStockThreshold } },
       }),
       this.prisma.order.count({ where: { status: 'PENDING_REVIEW', createdAt: { lte: stalePendingSince } } }),
-      this.prisma.order.count({ where: { supplierDispatchStatus: 'FAILED' } }),
       this.prisma.message.count({ where: { direction: 'OUTBOUND', status: 'PENDING' } }),
     ]);
 
@@ -57,8 +53,7 @@ export class ReportAgentService {
         total: ordersCount,
         pendingReview: pendingCount,
         approved: approvedCount,
-        awaitingSupplierDispatch: pendingApprovalCount,
-        dispatched: dispatchedCount,
+        shipped: shippedCount,
         delivered: deliveredCount,
         cancelledOrRejected: cancelledCount,
         revenueDzd: Number(revenueAgg._sum.total ?? 0),
@@ -70,7 +65,6 @@ export class ReportAgentService {
       },
       alerts: {
         stalePendingOrders: stalePending,
-        failedSupplierDispatches: dispatchFailures,
         pendingOutboundReplies: pendingReplies,
       },
       note: 'التقرير مبني على بيانات قاعدة البيانات الفعلية فقط، ولا يتضمن أي بيانات تجريبية أو تقديرات غير موثقة.',
@@ -89,7 +83,7 @@ export class ReportAgentService {
         subject: 'تقرير وكلاء المتجر',
         body:
           `إجمالي الطلبات: ${report.orders.total} | قيد المراجعة: ${report.orders.pendingReview} | ` +
-          `بانتظار إرسال المورد (يتطلب موافقة): ${report.orders.awaitingSupplierDispatch} | ` +
+          `تمت الموافقة: ${report.orders.approved} | ` +
           `المخزون المنخفض: ${report.products.lowStock} | ` +
           `طلبات قديمة لم تُفرز: ${report.alerts.stalePendingOrders} | ` +
           `ردود تنتظر الإرسال: ${report.alerts.pendingOutboundReplies}`,

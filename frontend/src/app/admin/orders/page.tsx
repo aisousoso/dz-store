@@ -38,16 +38,7 @@ export default function AdminOrdersPage() {
     finally { setBusy(''); }
   };
 
-  const dispatchToSupplier = async () => {
-    if (!selected) return;
-    if (!confirm('تأكيد إرسال هذا الطلب للمورد؟ يتم هذا فقط عبر API الرسمية وبعد موافقة الإدارة.')) return;
-    setBusy('dispatch');
-    try {
-      await api('/admin/sync/dispatch-order', { method: 'POST', body: JSON.stringify({ orderId: selected.id }) });
-      await open(selected.id); await load();
-    } catch (e: any) { alert(e.message); }
-    finally { setBusy(''); }
-  };
+
 
   return (
     <AdminShell>
@@ -100,7 +91,6 @@ export default function AdminOrdersPage() {
                 </div>
                 <div className="text-left">
                   <div className="badge bg-teal-100 text-teal-800">{selected.status}</div>
-                  <div className="text-xs text-slate-500 mt-1">إرسال للمورد: {selected.supplierDispatchStatus}</div>
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
@@ -135,12 +125,7 @@ export default function AdminOrdersPage() {
                   <button className="btn btn-primary" disabled={!!busy} onClick={()=>setStatus('APPROVED')}>موافقة</button>
                   <button className="btn btn-outline" disabled={!!busy} onClick={()=>setStatus('REJECTED')}>رفض</button>
                   <button className="btn btn-outline" disabled={!!busy} onClick={()=>setStatus('CANCELLED')}>إلغاء</button>
-                  <button className="btn btn-outline" disabled={!!busy || selected.status !== 'APPROVED'} onClick={dispatchToSupplier}>
-                    {busy === 'dispatch' ? 'جارِ الإرسال...' : 'إرسال للمورد (بعد الموافقة)'}
-                  </button>
                 </div>
-                <p className="text-xs text-slate-500">زر الإرسال للمورد يعمل فقط عندما الحالة APPROVED ويتطلب تكامل API رسمي مفعل. لا يوجد إرسال تلقائي بدون موافقة.</p>
-                {selected.lastDispatchError && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">آخر خطأ إرسال: {selected.lastDispatchError}</div>}
               </div>
 
               <div className="border-t border-slate-200 pt-4">

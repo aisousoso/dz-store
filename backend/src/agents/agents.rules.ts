@@ -1,7 +1,7 @@
 /**
  * Deterministic rules for the store agents.
  *
- * These agents deliberately do NOT use an LLM and do NOT contact Sawa9ly.
+ * These agents deliberately do NOT use an LLM.
  * Every action is reproducible, auditable and constrained by numeric limits.
  */
 export type AgentRules = {
