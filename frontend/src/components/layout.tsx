@@ -19,8 +19,8 @@ export function Header() {
       </div>
       <div className="container-app flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-extrabold text-teal-800 text-lg">
-          <Store className="size-6" />
-          <span>DZ Store</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Sahlha" className="h-10 w-auto object-contain" />
         </Link>
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
           <Link href="/" className="hover:text-teal-700">الرئيسية</Link>
@@ -65,7 +65,10 @@ export function Footer() {
     <footer className="mt-16 border-t border-slate-200 bg-white">
       <div className="container-app py-10 grid gap-8 md:grid-cols-4 text-sm text-slate-600">
         <div>
-          <div className="font-extrabold text-slate-900 mb-2 text-base">DZ Store</div>
+          <div className="mb-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Sahlha" className="h-12 w-auto object-contain" />
+          </div>
           <p className="leading-7">متجر إلكتروني جزائري شامل. نوفّر منتجات متنوعة مع الدفع عند الاستلام وتوصيل سريع.</p>
         </div>
         <div>

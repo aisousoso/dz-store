@@ -42,7 +42,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-slate-100">
       <div className="flex">
         <aside className="w-64 min-h-screen bg-slate-900 text-slate-100 p-4 hidden md:block">
-          <div className="font-extrabold text-lg mb-1">DZ Store</div>
+          <div className="mb-4 inline-flex bg-white rounded-xl px-3 py-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Sahlha" className="h-10 w-auto object-contain" />
+          </div>
           <div className="text-xs text-slate-400 mb-6">{user?.name} ({user?.role})</div>
           <nav className="space-y-1">
             {nav.map((n) => {
@@ -59,7 +62,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
         <div className="flex-1 min-w-0">
           <div className="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between gap-2">
-            <span className="font-bold">DZ Store</span>
+            <div className="bg-white rounded-lg px-2 py-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="Sahlha" className="h-8 w-auto object-contain" />
+            </div>
             <div className="flex gap-3 text-xs overflow-auto">
               <Link href="/admin">الرئيسية</Link><Link href="/admin/orders">الطلبات</Link><Link href="/admin/products">المنتجات</Link><Link href="/admin/categories">التصنيفات</Link>
             </div>
