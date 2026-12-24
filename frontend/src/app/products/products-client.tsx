@@ -105,7 +105,7 @@ export default function ProductsClient() {
             <button onClick={() => setCategory('')} className={`px-3 py-1.5 rounded-full text-sm border ${category === '' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 hover:bg-slate-50'}`}>الكل</button>
             {categories.map((c) => (
               <button key={c.id} onClick={() => setCategory(c.slug)} className={`px-3 py-1.5 rounded-full text-sm border ${category === c.slug ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 hover:bg-slate-50'}`}>
-                {c.icon || '📦'} {c.name}
+                {c.name}
               </button>
             ))}
           </div>
