@@ -1,6 +1,5 @@
 ﻿import Link from 'next/link';
 import { ArrowLeft, Truck, ShieldCheck, BadgeCheck, Package, Star, PhoneCall, Clock3, MapPin, Sparkles, ChevronLeft, ShoppingBag, Headphones, CheckCircle2 } from 'lucide-react';
-import { CATEGORIES } from '@/lib/dz';
 import { formatDzd } from '@/lib/api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -39,13 +38,36 @@ const steps = [
   { n: '3', title: 'استلم وادفع', desc: 'استلم طلبك عند الباب وادفع عند الاستلام.' },
 ];
 
-const CATEGORY_IMAGES: Record<string, string> = {
-  beauty: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
-  fashion: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80',
-  home: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=800&q=80',
-  electronics: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80',
-  summer: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-};
+const HOME_CATEGORIES = [
+  {
+    slug: 'beauty',
+    name: 'تجميل وعناية',
+    sub: 'Beauty & Care',
+    icon: '✨',
+    image: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    slug: 'fashion',
+    name: 'حقيبة الظهر والموضة',
+    sub: 'Backpacks & Fashion',
+    icon: '🎒',
+    image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    slug: 'home',
+    name: 'ديكور منزلي',
+    sub: 'Home Decor',
+    icon: '🏠',
+    image: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    slug: 'summer',
+    name: 'مستلزمات صيفية ومطبخ',
+    sub: 'Summer & Kitchen',
+    icon: '🏕️',
+    image: 'https://images.unsplash.com/photo-1556911220-bffba0dcb6e7?auto=format&fit=crop&w=800&q=80',
+  },
+];
 
 export default async function Home() {
   const featured = await getFeaturedProducts();
@@ -162,33 +184,26 @@ export default async function Home() {
             عرض كل المنتجات <ChevronLeft className="size-4" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {CATEGORIES.map((c) => {
-            const img = CATEGORY_IMAGES[c.slug];
-            return (
-              <Link key={c.id} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
-                <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
-                  {img ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={img} alt={c.nameAr} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
-                  ) : (
-                    <div className={`w-full h-full flex items-center justify-center text-4xl ${c.color}`}>{c.icon}</div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-                  <div className="absolute top-3 right-3 size-10 rounded-xl bg-white/90 backdrop-blur flex items-center justify-center text-lg shadow-sm">
-                    {c.icon}
-                  </div>
-                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <div className="font-extrabold text-base leading-6">{c.nameAr}</div>
-                    <div className="text-xs text-white/80 mt-1">{c.nameFr}</div>
-                    <div className="mt-3 text-xs font-semibold inline-flex items-center gap-1 text-teal-100">
-                      تصفّح الآن <ChevronLeft className="size-3.5" />
-                    </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {HOME_CATEGORIES.map((c) => (
+            <Link key={c.slug + c.name} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
+              <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.image} alt={c.name} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+                <div className="absolute top-3 right-3 size-10 rounded-xl bg-white/90 backdrop-blur flex items-center justify-center text-lg shadow-sm">
+                  {c.icon}
+                </div>
+                <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
+                  <div className="font-extrabold text-base md:text-lg leading-7">{c.name}</div>
+                  <div className="text-xs text-white/80 mt-1">{c.sub}</div>
+                  <div className="mt-3 text-xs font-semibold inline-flex items-center gap-1 text-teal-100">
+                    تصفّح الآن <ChevronLeft className="size-3.5" />
                   </div>
                 </div>
-              </Link>
-            );
-          })}
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
