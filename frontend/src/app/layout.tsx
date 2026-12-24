@@ -2,6 +2,10 @@
 import { Cairo } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { MaintenancePage } from "@/components/maintenance";
+
+// Temporary maintenance switch. Set to false (or remove) to restore the site.
+const MAINTENANCE_MODE = true;
 
 const cairo = Cairo({
   variable: "--font-cairo",
@@ -29,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable} h-full`}>
       <body className="min-h-full bg-slate-50 text-slate-900 antialiased">
-        <Providers>{children}</Providers>
+        {MAINTENANCE_MODE ? <MaintenancePage /> : <Providers>{children}</Providers>}
       </body>
     </html>
   );
