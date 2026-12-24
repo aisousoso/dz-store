@@ -256,19 +256,19 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      <div className="card overflow-auto">
-        <table className="min-w-[1080px] w-full text-sm">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[1180px] text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="p-3 text-right">المنتج</th>
-              <th className="p-3 text-right">الصورة</th>
-              <th className="p-3 text-right">الفئة</th>
-              <th className="p-3 text-right">التكلفة (دج)</th>
-              <th className="p-3 text-right">سعر البيع (دج)</th>
-              <th className="p-3 text-right">الربح</th>
-              <th className="p-3 text-right">المخزون</th>
-              <th className="p-3 text-right">النشر</th>
-              <th className="p-3 text-right">حفظ</th>
+              <th className="p-2 text-right w-[320px]">المنتج</th>
+              <th className="p-2 text-right w-[96px]">الصورة</th>
+              <th className="p-2 text-right w-[180px]">الفئة</th>
+              <th className="p-2 text-right w-[120px]">التكلفة</th>
+              <th className="p-2 text-right w-[130px]">سعر البيع</th>
+              <th className="p-2 text-right w-[100px]">الربح</th>
+              <th className="p-2 text-right w-[96px]">المخزون</th>
+              <th className="p-2 text-right w-[90px]">النشر</th>
+              <th className="p-2 text-right w-[96px]">حفظ</th>
             </tr>
           </thead>
           <tbody>
@@ -276,33 +276,36 @@ export default function AdminProductsPage() {
               const cost = asNumber(product.costPrice);
               const sale = asNumber(product.salePrice);
               return (
-                <tr key={product.id} className="border-t border-slate-100">
-                  <td className="p-3 min-w-[220px]"><div className="font-medium line-clamp-2">{product.name}</div>{product.sku && <div className="text-xs text-slate-500" dir="ltr">{product.sku}</div>}</td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-2">
+                <tr key={product.id} className="border-t border-slate-100 align-middle">
+                  <td className="p-2">
+                    <div className="font-medium leading-5 text-slate-900 whitespace-normal break-words">{product.name}</div>
+                    {product.sku && <div className="mt-1 text-[11px] text-slate-500 break-all" dir="ltr">{product.sku}</div>}
+                  </td>
+                  <td className="p-2">
+                    <div className="flex items-center gap-1.5">
                       {product.images?.[0]?.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={product.images[0].url} alt={product.name} className="size-12 rounded-lg object-cover border border-slate-200 bg-slate-100" />
+                        <img src={product.images[0].url} alt={product.name} className="size-10 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0" />
                       ) : (
-                        <div className="size-12 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 text-xs">لا صورة</div>
+                        <div className="size-10 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 text-[10px] shrink-0">لا</div>
                       )}
-                      <button type="button" className="btn btn-outline px-2 py-2 text-xs" onClick={() => openImageEditor(product)} title="إدارة صور المنتج">
+                      <button type="button" className="btn btn-outline px-2 py-1.5 text-xs shrink-0" onClick={() => openImageEditor(product)} title="إدارة صور المنتج">
                         <ImagePlus className="size-4" />
                       </button>
                     </div>
                   </td>
-                  <td className="p-3">
-                    <select aria-label={`فئة ${product.name}`} className="input w-44 py-1.5" value={product.categoryId || ''} onChange={(event) => updateRow(product.id, { categoryId: event.target.value || null })}>
+                  <td className="p-2">
+                    <select aria-label={`فئة ${product.name}`} className="input w-full min-w-[150px] py-1.5 px-2 text-sm" value={product.categoryId || ''} onChange={(event) => updateRow(product.id, { categoryId: event.target.value || null })}>
                       <option value="">بدون فئة</option>
                       {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </td>
-                  <td className="p-3"><input aria-label={`تكلفة ${product.name}`} className="input w-28 py-1.5" type="number" min="0" value={product.costPrice} onChange={(event) => updateRow(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
-                  <td className="p-3"><input aria-label={`سعر بيع ${product.name}`} className="input w-32 py-1.5" type="number" min="1" value={product.salePrice} onChange={(event) => updateRow(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
-                  <td className="p-3"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
-                  <td className="p-3"><input aria-label={`مخزون ${product.name}`} className="input w-24 py-1.5" type="number" min="0" value={product.stockQuantity} onChange={(event) => updateRow(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
-                  <td className="p-3"><label className="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={product.isPublished} onChange={(event) => updateRow(product.id, { isPublished: event.target.checked })} />{product.isPublished ? 'منشور' : 'مسودة'}</label></td>
-                  <td className="p-3"><button className="btn btn-primary gap-1 px-3 py-2" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? 'يحفظ...' : 'حفظ'}</button></td>
+                  <td className="p-2"><input aria-label={`تكلفة ${product.name}`} className="input w-full min-w-[96px] py-1.5 px-2 text-sm" type="number" min="0" value={product.costPrice} onChange={(event) => updateRow(product.id, { costPrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-2"><input aria-label={`سعر بيع ${product.name}`} className="input w-full min-w-[104px] py-1.5 px-2 text-sm" type="number" min="1" value={product.salePrice} onChange={(event) => updateRow(product.id, { salePrice: Number(event.target.value || 0) })} /></td>
+                  <td className="p-2 whitespace-nowrap"><span className={sale > cost ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{formatDzd(sale - cost)}</span></td>
+                  <td className="p-2"><input aria-label={`مخزون ${product.name}`} className="input w-full min-w-[72px] py-1.5 px-2 text-sm" type="number" min="0" value={product.stockQuantity} onChange={(event) => updateRow(product.id, { stockQuantity: Number(event.target.value || 0) })} /></td>
+                  <td className="p-2"><label className="flex items-center gap-1.5 whitespace-nowrap text-sm"><input type="checkbox" checked={product.isPublished} onChange={(event) => updateRow(product.id, { isPublished: event.target.checked })} />{product.isPublished ? 'منشور' : 'مسودة'}</label></td>
+                  <td className="p-2"><button className="btn btn-primary gap-1 px-2.5 py-2 text-sm whitespace-nowrap" onClick={() => void save(product)} disabled={savingId === product.id}><Save className="size-4" />{savingId === product.id ? '...' : 'حفظ'}</button></td>
                 </tr>
               );
             })}
