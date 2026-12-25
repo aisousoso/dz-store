@@ -257,6 +257,117 @@ export class ProductsService {
     return { deleted: result.count, skipped: referencedIds.length };
   }
 
+  /** Parse prices such as "1,200 دج", "1.200", "1200,50", or 1200 into a number. */
+  parseSheetPrice(raw: string | number | null | undefined): number {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    const text = String(raw ?? '')
+      .replace(/[^\d.,]/g, '')
+      .trim();
+    if (!text) return NaN;
+    const lastComma = text.lastIndexOf(',');
+    const lastDot = text.lastIndexOf('.');
+    if (lastComma >= 0 && lastDot >= 0) {
+      const dec = lastComma > lastDot ? ',' : '.';
+      const thou = dec === ',' ? '.' : ',';
+      const [int, frac] = text.split(dec);
+      return Number(int.split(thou).join('') + '.' + frac);
+    }
+    if (lastComma >= 0) {
+      if (/^\d{1,3}(,\d{3})+$/.test(text)) return Number(text.replace(/,/g, ''));
+      return Number(text.replace(',', '.'));
+    }
+    if (lastDot >= 0) {
+      if (/^\d{1,3}(\.\d{3})+$/.test(text)) return Number(text.replace(/\./g, ''));
+      return Number(text);
+    }
+    return Number(text);
+  }
+
+  /** Explicit admin upload of a local XLSX/CSV sheet; no supplier API or scraping. */
+  async importFromSheet(input: {
+    rows?: Array<{ name?: string; price?: string | number; imageUrl?: string }>;
+    priceMode?: 'COST' | 'SALE';
+    publish?: boolean;
+    stock?: number;
+    categoryId?: string | null;
+    actorId?: string | null;
+  }) {
+    const rows = Array.isArray(input.rows) ? input.rows.slice(0, 3000) : [];
+    if (rows.length === 0) throw new BadRequestException('الملف لا يحتوي على صفوف للاستيراد.');
+    const priceMode = input.priceMode === 'SALE' ? 'SALE' : 'COST';
+    const publish = input.publish !== false;
+    const stock = Math.max(0, Math.round(Number(input.stock ?? 0) || 0));
+    const categoryId = input.categoryId ? String(input.categoryId) : null;
+    if (categoryId) {
+      const cat = await this.prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+      if (!cat) throw new BadRequestException('الفئة المحددة غير موجودة.');
+    }
+    const defaultMargin = { type: 'FIXED' as 'FIXED' | 'PERCENT', value: 0 };
+    if (priceMode === 'COST') {
+      const setting = await this.prisma.setting.findUnique({ where: { key: 'pricing.defaultMargin' } });
+      const def = setting?.value as { type?: string; value?: number } | null;
+      if (def && typeof def === 'object') {
+        defaultMargin.type = def.type === 'PERCENT' ? 'PERCENT' : 'FIXED';
+        defaultMargin.value = Math.max(0, Number(def.value || 0));
+      }
+    }
+
+    const existing = await this.prisma.product.findMany({ select: { slug: true } });
+    const seen = new Set(existing.map((p) => p.slug));
+    const errors: Array<{ row: number; reason: string }> = [];
+    const payloads: any[] = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] || {};
+      const name = String(row.name ?? '').trim();
+      if (!name) { errors.push({ row: i + 1, reason: 'الاسم مفقود' }); continue; }
+      const price = this.parseSheetPrice(row.price);
+      if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) {
+        errors.push({ row: i + 1, reason: 'السعر غير صالح' });
+        continue;
+      }
+      const slug = this.slugify(name);
+      if (seen.has(slug)) { errors.push({ row: i + 1, reason: 'مكرر (موجود مسبقاً أو في نفس الملف)' }); continue; }
+      seen.add(slug);
+      let imageUrl = String(row.imageUrl ?? '').trim();
+      if (imageUrl && !/^https?:\/\/\S+$/i.test(imageUrl)) imageUrl = '';
+      const marginType = priceMode === 'COST' ? defaultMargin.type : 'FIXED';
+      const marginValue = priceMode === 'COST' ? defaultMargin.value : 0;
+      payloads.push({
+        name,
+        slug,
+        costPrice: price,
+        salePrice: priceMode === 'COST' ? this.computeSalePrice(price, marginType, marginValue) : price,
+        marginType,
+        marginValue,
+        stockQuantity: stock,
+        isPublished: publish,
+        categoryId,
+        supplierSource: 'XLSX',
+        images: imageUrl ? [imageUrl] : [],
+      });
+    }
+
+    let created = 0;
+    for (let i = 0; i < payloads.length; i += 25) {
+      const batch = payloads.slice(i, i + 25);
+      const done = await Promise.all(batch.map((p) => this.create(p)));
+      created += done.length;
+    }
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: input.actorId || null,
+          action: 'PRODUCTS_IMPORT_XLSX',
+          entityType: 'Product',
+          after: { created, skipped: errors.length, priceMode, publish },
+        },
+      });
+    } catch { /* audit must never break the main flow */ }
+    return { created, skipped: errors.length, total: rows.length, priceMode, errors: errors.slice(0, 100) };
+  }
+
   /** Explicit admin-controlled bulk category assignment. */
   async bulkAssignCategory(input: { ids?: string[]; categoryId?: string | null; onlyUncategorized?: boolean; q?: string }) {
     const ids = Array.isArray(input.ids) ? input.ids.filter(Boolean).slice(0, 3000) : [];

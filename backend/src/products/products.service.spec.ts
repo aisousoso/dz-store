@@ -87,4 +87,55 @@ describe('ProductsService.applyGlobalMargin', () => {
     expect(del).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2', 'p3'], notIn: ['p3'] } } });
     expect(audit).toHaveBeenCalled();
   });
+
+  it('parses Algerian sheet price formats', () => {
+    const s = new ProductsService({} as any);
+    expect(s.parseSheetPrice('1,200 دج')).toBe(1200);
+    expect(s.parseSheetPrice('1.200 دج')).toBe(1200);
+    expect(s.parseSheetPrice('1200,50')).toBe(1200.5);
+    expect(s.parseSheetPrice('1,234.50')).toBe(1234.5);
+    expect(s.parseSheetPrice(700)).toBe(700);
+    expect(Number.isNaN(s.parseSheetPrice('غير متاح'))).toBe(true);
+  });
+
+  it('imports sheet rows with saved margin, images, and duplicate skipping', async () => {
+    const create = vi.fn(async ({ data }: any) => data);
+    const service = new ProductsService({
+      setting: { findUnique: vi.fn(async () => ({ value: { type: 'PERCENT', value: 30 } })) },
+      product: { findMany: vi.fn(async () => [{ slug: 'existing-item' }]), create },
+      auditLog: { create: vi.fn(async () => ({})) },
+    } as any);
+    const res = await service.importFromSheet({
+      rows: [
+        { name: 'منتج جديد', price: '1,200 دج', imageUrl: 'https://example.com/a.jpg' },
+        { name: 'Existing Item', price: '500 دج' },
+        { name: 'منتج جديد', price: '1,200 دج' },
+        { name: 'بلا سعر', price: '—' },
+      ],
+      priceMode: 'COST',
+      stock: 5,
+      publish: true,
+    });
+    expect(res.created).toBe(1);
+    expect(res.skipped).toBe(3);
+    expect(create).toHaveBeenCalledTimes(1);
+    const data = create.mock.calls[0][0].data;
+    expect(Number(data.costPrice)).toBe(1200);
+    expect(Number(data.salePrice)).toBe(1560);
+    expect(data.marginType).toBe('PERCENT');
+    expect(data.images.create).toEqual([{ url: 'https://example.com/a.jpg', sortOrder: 0 }]);
+    expect(data.isPublished).toBe(true);
+    expect(data.stockQuantity).toBe(5);
+  });
+
+  it('uses sheet price as final sale price when priceMode is SALE', async () => {
+    const create = vi.fn(async ({ data }: any) => data);
+    const service = new ProductsService({
+      product: { findMany: vi.fn(async () => []), create },
+      auditLog: { create: vi.fn(async () => ({})) },
+    } as any);
+    await service.importFromSheet({ rows: [{ name: 'Test', price: '950 دج' }], priceMode: 'SALE' });
+    expect(Number(create.mock.calls[0][0].data.salePrice)).toBe(950);
+    expect(create.mock.calls[0][0].data.marginType).toBe('FIXED');
+  });
 });

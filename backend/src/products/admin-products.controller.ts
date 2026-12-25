@@ -46,6 +46,12 @@ export class AdminProductsController {
     return this.products.deleteAllProducts({ confirm: body?.confirm, actorId: user?.id });
   }
 
+  @Post('import-xlsx')
+  @Roles('ADMIN')
+  importXlsx(@Body() body: any, @CurrentUser() user: any) {
+    return this.products.importFromSheet({ ...body, actorId: user?.id });
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);

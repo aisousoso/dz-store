@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
-import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree, ImagePlus, Trash2, X } from 'lucide-react';
+import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree, ImagePlus, Trash2, X, Upload } from 'lucide-react';
 
 type Category = { id: string; name: string; slug: string; isActive: boolean; productCount?: number };
 type ProductImage = { id?: string; url: string; sortOrder?: number };
@@ -227,6 +227,7 @@ export default function AdminProductsPage() {
           <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية. صنّف المنتج ثم احفظه، أو استخدم التصنيف الجماعي.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <Link className="btn btn-outline gap-2" href="/admin/import"><Upload className="size-4" /> استيراد XLSX</Link>
           <Link className="btn btn-outline gap-2" href="/admin/categories"><FolderTree className="size-4" /> إدارة الفئات</Link>
           <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> تحديث</button>
           <button className="btn btn-outline gap-2 text-red-700 border-red-200 hover:bg-red-50" onClick={() => void deleteAllProducts()} disabled={deletingAll || loading || rows.length === 0}>

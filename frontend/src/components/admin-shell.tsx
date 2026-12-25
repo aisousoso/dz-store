@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { LayoutDashboard, Package, ShoppingCart, MessageSquare, LogOut, TrendingUp, Truck, Bot, Share2, FolderTree, Globe } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, MessageSquare, LogOut, TrendingUp, Truck, Bot, Share2, FolderTree, Globe, Upload } from 'lucide-react';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -29,6 +29,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin', label: 'لوحة التحكم', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'الطلبات', icon: ShoppingCart },
     { href: '/admin/products', label: 'المنتجات', icon: Package },
+    { href: '/admin/import', label: 'استيراد XLSX', icon: Upload },
     { href: '/admin/categories', label: 'التصنيفات', icon: FolderTree },
     { href: '/admin/pricing', label: 'محرك التسعير', icon: TrendingUp },
     { href: '/admin/shipping', label: 'أسعار التوصيل', icon: Truck },
@@ -65,7 +66,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <img src="/logo.png" alt="Sahlha" className="h-8 w-auto object-contain" />
             </div>
             <div className="flex gap-3 text-xs overflow-auto">
-              <Link href="/admin">الرئيسية</Link><Link href="/admin/orders">الطلبات</Link><Link href="/admin/products">المنتجات</Link><Link href="/admin/categories">التصنيفات</Link>
+              <Link href="/admin">الرئيسية</Link><Link href="/admin/orders">الطلبات</Link><Link href="/admin/products">المنتجات</Link><Link href="/admin/import">استيراد XLSX</Link><Link href="/admin/categories">التصنيفات</Link>
             </div>
           </div>
           <main className="p-4 md:p-6">{children}</main>
