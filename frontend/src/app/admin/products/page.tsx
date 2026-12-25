@@ -193,7 +193,7 @@ export default function AdminProductsPage() {
   };
 
   const promoProduct = rows.find((p) => p.id === promoProductId) || null;
-  const storeBase = (marketing.storeUrl || 'https://dz-store-algerie.vercel.app').replace(/\/$/, '');
+  const storeBase = (marketing.storeUrl || 'https://sahlhadz.vercel.app').replace(/\/$/, '');
   const productLink = (p: ProductRow | null) => (p?.slug ? `${storeBase}/products/${p.slug}` : storeBase);
   const promoCaption = promoProduct
     ? ` ★ ${promoProduct.name}\nالسعر: ${formatDzd(asNumber(promoProduct.salePrice))}\nاطلب الآن والدفع عند الاستلام ✓\nالرابط: ${productLink(promoProduct)}\n#الجزائر #تسوق #Sahlhadz #COD`
@@ -379,7 +379,7 @@ export default function AdminProductsPage() {
                   <input className="input flex-1" dir="ltr" placeholder="https://..." value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addImageUrl(); } }} />
                   <button type="button" className="btn btn-outline" onClick={addImageUrl}>إضافة</button>
                 </div>
-                <p className="text-xs text-slate-500 mt-2">استخدم رابط صورة مباشر (من Sawa9ly أو أي مصدر عام). الصورة الأولى هي الصورة الرئيسية.</p>
+                <p className="text-xs text-slate-500 mt-2">استخدم رابط صورة مباشر من أي مصدر عام. الصورة الأولى هي الصورة الرئيسية.</p>
               </div>
 
               <div className="mt-4 border-t border-slate-200 pt-4">

@@ -1,4 +1,4 @@
-﻿# API (مختصر) - DZ Store
+﻿# API (مختصر) - Sahlhadz
 
 Base URL: http://localhost:4000/api
 

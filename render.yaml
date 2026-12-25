@@ -1,4 +1,4 @@
-# Render Blueprint for the Sawa9ly-connected store backend.
+# Render Blueprint for the Sahlhadz store backend.
 # Import this file in Render -> New -> Blueprint -> select this repository.
 # The database is external (Supabase), so only the API web service is defined here.
 
@@ -26,13 +26,10 @@ services:
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: FRONTEND_URL
-        value: https://dz-store-algerie.vercel.app
+        value: https://sahlhadz.vercel.app
       # Deterministic in-backend agents; no LLM key and no supplier dispatch.
       - key: AGENTS_AUTORUN
         value: "true"
-      # No official Sawa9ly API is confirmed yet -> keep disabled (OFFICIAL_API_ONLY).
-      - key: SAWA9LY_ENABLED
-        value: "false"
       - key: DEFAULT_CURRENCY
         value: DZD
       - key: ORDER_REQUIRE_ADMIN_APPROVAL
