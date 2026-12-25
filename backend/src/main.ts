@@ -14,8 +14,8 @@ async function bootstrap() {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
-  for (const origin of ['https://sahlhadz.vercel.app', 'https://dz-store-algerie.vercel.app']) {
-    if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
+  if (!allowedOrigins.includes('https://sahlhadz.vercel.app')) {
+    allowedOrigins.push('https://sahlhadz.vercel.app');
   }
   app.enableCors({
     origin: allowedOrigins,
