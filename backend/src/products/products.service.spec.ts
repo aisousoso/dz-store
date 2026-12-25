@@ -138,4 +138,41 @@ describe('ProductsService.applyGlobalMargin', () => {
     expect(Number(create.mock.calls[0][0].data.salePrice)).toBe(950);
     expect(create.mock.calls[0][0].data.marginType).toBe('FIXED');
   });
+
+  it('extracts Arabic names from bilingual supplier rows and exact French mappings', () => {
+    const s = new ProductsService({} as any);
+    expect(s.toArabicProductName('Attelle de Maintien du Pouce – دعامة قابلة للتعديل لتثبيت الإبهام')).toEqual({
+      name: 'دعامة قابلة للتعديل لتثبيت الإبهام',
+      original: 'Attelle de Maintien du Pouce',
+    });
+    expect(s.toArabicProductName('Lot de 2 séparateurs- طقم مكون من قطعتين').name).toBe('طقم مكون من قطعتين');
+    expect(s.toArabicProductName('Chapeau de soulagement des maux de tête en Gel extensible').name)
+      .toBe('قبعة جل مرنة لتخفيف الصداع');
+    expect(s.toArabicProductName('Rasoir Électrique 2-en-1 pour Femme ماكينة حلاقة نسائية 2 في 1')).toEqual({
+      name: 'ماكينة حلاقة نسائية 2 في 1',
+      original: 'Rasoir Électrique 2-en-1 pour Femme',
+    });
+    expect(s.toArabicProductName('ألة الحجامة الكهربائية للجسم - Ventouse Hijama électrique')).toEqual({
+      name: 'ألة الحجامة الكهربائية للجسم',
+      original: 'Ventouse Hijama électrique',
+    });
+  });
+
+  it('updates existing product names to Arabic without changing slugs', async () => {
+    const update = vi.fn(async () => ({}));
+    const service = new ProductsService({
+      product: {
+        findMany: vi.fn(async () => [
+          { id: 'p1', name: 'Attelle de Maintien du Pouce – دعامة قابلة للتعديل', description: null },
+          { id: 'p2', name: 'منتج عربي', description: 'وصف' },
+        ]),
+        update,
+      },
+      auditLog: { create: vi.fn(async () => ({})) },
+    } as any);
+    const res = await service.applyArabicNames({ actorId: 'admin1' });
+    expect(res).toEqual({ updated: 1, unchanged: 1, total: 2 });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0].data).toEqual({ name: 'دعامة قابلة للتعديل', description: 'Attelle de Maintien du Pouce' });
+  });
 });

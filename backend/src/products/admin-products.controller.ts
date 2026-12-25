@@ -52,6 +52,12 @@ export class AdminProductsController {
     return this.products.importFromSheet({ ...body, actorId: user?.id });
   }
 
+  @Post('arabic-names')
+  @Roles('ADMIN')
+  arabicNames(@Body() body: any, @CurrentUser() user: any) {
+    return this.products.applyArabicNames({ actorId: user?.id, ids: body?.ids });
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);

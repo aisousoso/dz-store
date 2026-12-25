@@ -2,6 +2,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ARABIC_NAME_MAP } from './arabic-name-map.js';
 
 export type ProductListQuery = {
   q?: string;
@@ -283,6 +284,66 @@ export class ProductsService {
     return Number(text);
   }
 
+  /** Prefer the Arabic portion of a supplier "French – Arabic" name, or an exact FR->AR mapping. */
+  toArabicProductName(raw: string): { name: string; original: string } {
+    const text = String(raw ?? '').trim();
+    const mapped = ARABIC_NAME_MAP[text] || ARABIC_NAME_MAP[text.replace(/\s+/g, ' ')];
+    if (mapped) return { name: mapped, original: text };
+    const arabicIndex = text.search(/[\u0600-\u06FF]/);
+    if (arabicIndex > 0) {
+      const prefix = text.slice(0, arabicIndex);
+      const sep = prefix.search(/[–—-]\s*$/);
+      const arabicPart = text.slice(arabicIndex).trim();
+      const frenchPart = (sep >= 0 ? prefix.slice(0, sep) : prefix).trim();
+      if (arabicPart.length >= 3 && frenchPart.length >= 3) {
+        return { name: arabicPart, original: frenchPart };
+      }
+    }
+    if (arabicIndex === 0) {
+      const sep = text.search(/\s*[–—-]\s*[A-Za-z]/);
+      if (sep > 3) {
+        const arabicPart = text.slice(0, sep).trim();
+        const frenchPart = text.slice(sep).replace(/^\s*[–—-]\s*/, '').trim();
+        if (arabicPart.length >= 3 && frenchPart.length >= 3) {
+          return { name: arabicPart, original: frenchPart };
+        }
+      }
+    }
+    return { name: text, original: '' };
+  }
+
+  /** Explicit ADMIN action: switch existing product names to Arabic without changing slugs or prices. */
+  async applyArabicNames(input: { actorId?: string | null; ids?: string[] }) {
+    const where = Array.isArray(input.ids) && input.ids.length > 0
+      ? { id: { in: input.ids.filter(Boolean).slice(0, 3000) } }
+      : {};
+    const all = await this.prisma.product.findMany({ where, select: { id: true, name: true, description: true } });
+    let updated = 0;
+    let unchanged = 0;
+    for (let i = 0; i < all.length; i += 50) {
+      await Promise.all(all.slice(i, i + 50).map(async (p) => {
+        const { name, original } = this.toArabicProductName(p.name);
+        if (name === p.name) { unchanged++; return; }
+        await this.prisma.product.update({
+          where: { id: p.id },
+          data: { name, description: p.description || original || null },
+        });
+        updated++;
+      }));
+    }
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: input.actorId || null,
+          action: 'PRODUCTS_ARABIC_NAMES',
+          entityType: 'Product',
+          after: { updated, unchanged },
+        },
+      });
+    } catch { /* audit must never break the main flow */ }
+    return { updated, unchanged, total: all.length };
+  }
+
   /** Explicit admin upload of a local XLSX/CSV sheet; no supplier API or scraping. */
   async importFromSheet(input: {
     rows?: Array<{ name?: string; price?: string | number; imageUrl?: string }>;
@@ -319,8 +380,9 @@ export class ProductsService {
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i] || {};
-      const name = String(row.name ?? '').trim();
-      if (!name) { errors.push({ row: i + 1, reason: 'الاسم مفقود' }); continue; }
+      const rawName = String(row.name ?? '').trim();
+      if (!rawName) { errors.push({ row: i + 1, reason: 'الاسم مفقود' }); continue; }
+      const { name, original } = this.toArabicProductName(rawName);
       const price = this.parseSheetPrice(row.price);
       if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) {
         errors.push({ row: i + 1, reason: 'السعر غير صالح' });
@@ -336,6 +398,7 @@ export class ProductsService {
       payloads.push({
         name,
         slug,
+        description: original || null,
         costPrice: price,
         salePrice: priceMode === 'COST' ? this.computeSalePrice(price, marginType, marginValue) : price,
         marginType,

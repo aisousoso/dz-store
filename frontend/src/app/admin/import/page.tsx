@@ -52,6 +52,8 @@ export default function AdminImportPage() {
   const [stock, setStock] = useState('10');
   const [categoryId, setCategoryId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [arabicBusy, setArabicBusy] = useState(false);
+  const [arabicNotice, setArabicNotice] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -114,6 +116,17 @@ export default function AdminImportPage() {
     }
   };
 
+  const convertExistingNames = async () => {
+    if (!window.confirm('سيتم تحويل أسماء المنتجات الحالية إلى العربية (استخراج الجزء العربي من الأسماء الثنائية وترجمة الأسماء الفرنسية) مع الإبقاء على الأسعار والصور وروابط المنتجات. هل تريد المتابعة؟')) return;
+    setArabicBusy(true); setError(''); setArabicNotice('');
+    try {
+      const res = await api<{ updated: number; unchanged: number; total: number }>('/admin/products/arabic-names', { method: 'POST', body: '{}' });
+      setArabicNotice(`تم تحديث ${res.updated} اسماً إلى العربية من أصل ${res.total} منتجاً (${res.unchanged} كانت عربية بالفعل).`);
+    } catch (e: any) {
+      setError(e.message || 'تعذر تحويل الأسماء.');
+    } finally { setArabicBusy(false); }
+  };
+
   return (
     <AdminShell>
       <div className="mb-6">
@@ -121,6 +134,17 @@ export default function AdminImportPage() {
         <p className="text-sm text-slate-600 mt-1">
           ارفع ملفاً حصلت عليه من المورد يدوياً؛ لا يوجد أي اتصال أو تكامل أو جلب تلقائي من أي موقع خارجي.
         </p>
+      </div>
+
+      <div className="card mb-6 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-teal-200 bg-teal-50/50">
+        <div>
+          <div className="font-bold text-slate-900 text-sm">أسماء المنتجات بالعربية</div>
+          <p className="text-xs text-slate-600 mt-0.5">إن كانت منتجاتك المستوردة سابقاً بأسماء فرنسية أو ثنائية اللغة، حوّلها الآن إلى العربية دون تغيير الأسعار أو الروابط.</p>
+          {arabicNotice && <p className="text-xs font-semibold text-teal-800 mt-1">{arabicNotice}</p>}
+        </div>
+        <button className="btn btn-primary shrink-0" disabled={arabicBusy} onClick={() => void convertExistingNames()}>
+          {arabicBusy ? 'جارٍ التحويل...' : 'تحويل أسماء المنتجات إلى العربية'}
+        </button>
       </div>
 
       {error && <div className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-start gap-2"><AlertTriangle className="size-5 shrink-0" />{error}</div>}
