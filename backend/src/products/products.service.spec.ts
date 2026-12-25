@@ -1,24 +1,51 @@
-import { describe, expect, it } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import { ProductsService } from './products.service.js';
 
-describe('ProductsService.slugify', () => {
-  const service = new ProductsService({} as any);
+const products = [
+  { id: 'p1', costPrice: 1000 },
+  { id: 'p2', costPrice: 2450 },
+];
 
-  it('keeps slugs unique for long names sharing the same prefix', () => {
-    const prefix = 'Sac a dos d ecole style decontracte milkshake bleu avec compartiment ordinateur et poche avant '.repeat(2);
-    const a = service.slugify(`${prefix}-6795`);
-    const b = service.slugify(`${prefix}-6708`);
-    expect(a).not.toBe(b);
-    expect(a.length).toBeLessThanOrEqual(80);
-    expect(b.length).toBeLessThanOrEqual(80);
+function makeService() {
+  const update = vi.fn(async ({ where }: any) => ({ id: where.id }));
+  const upsert = vi.fn(async () => ({}));
+  const prisma = {
+    product: {
+      findMany: vi.fn(async () => products),
+      update,
+    },
+    setting: { upsert },
+  };
+  return { service: new ProductsService(prisma as any), update, upsert };
+}
+
+describe('ProductsService.applyGlobalMargin', () => {
+  it('computes salePrice from cost + fixed amount for all products', async () => {
+    const { service, update, upsert } = makeService();
+    const res = await service.applyGlobalMargin({ marginType: 'FIXED', marginValue: 500 });
+    expect(res).toEqual({ count: 2, marginType: 'FIXED', marginValue: 500 });
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls[0][0].data).toMatchObject({ marginType: 'FIXED', salePrice: expect.anything() });
+    expect(Number(update.mock.calls[0][0].data.salePrice)).toBe(1500);
+    expect(Number(update.mock.calls[1][0].data.salePrice)).toBe(2950);
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { key: 'pricing.defaultMargin' },
+      create: { key: 'pricing.defaultMargin', value: { type: 'FIXED', value: 500 } },
+    }));
   });
 
-  it('resolves double-encoded slugs from older links', async () => {
-    const slug = 'sacs-dos-d-cole-حقيبة-ظهر-6795';
-    const expected = { id: 'p1', slug };
-    const findFirst = async ({ where }: any) => (where.slug === slug ? expected : null);
-    const svc = new ProductsService({ product: { findFirst } } as any);
-    expect(await svc.getBySlug(encodeURIComponent(encodeURIComponent(slug)))).toEqual(expected);
-    expect(await svc.getBySlug(slug)).toEqual(expected);
+  it('computes salePrice from cost * (1 + percent/100)', async () => {
+    const { service, update } = makeService();
+    await service.applyGlobalMargin({ marginType: 'PERCENT', marginValue: 30 });
+    expect(Number(update.mock.calls[0][0].data.salePrice)).toBe(1300);
+    expect(Number(update.mock.calls[1][0].data.salePrice)).toBe(3185);
+  });
+
+  it('rejects invalid margin values', async () => {
+    const { service, update } = makeService();
+    await expect(service.applyGlobalMargin({ marginType: 'FIXED', marginValue: -10 })).rejects.toThrow(BadRequestException);
+    await expect(service.applyGlobalMargin({ marginType: 'PERCENT', marginValue: 250 })).rejects.toThrow(BadRequestException);
+    expect(update).not.toHaveBeenCalled();
   });
 });

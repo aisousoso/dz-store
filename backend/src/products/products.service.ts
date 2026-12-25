@@ -286,6 +286,48 @@ export class ProductsService {
     return { count: selected.length, marginApplied: margin, stockApplied: stock };
   }
 
+  /** Explicit admin action: apply one fixed margin (amount or percent) to every product. */
+  async applyGlobalMargin(input: {
+    marginType?: 'FIXED' | 'PERCENT';
+    marginValue?: number | string;
+    ids?: string[];
+  }) {
+    const marginType = input.marginType === 'PERCENT' ? 'PERCENT' : 'FIXED';
+    const value = Number(input.marginValue);
+    if (!Number.isFinite(value) || value < 0) {
+      throw new BadRequestException('قيمة الهامش غير صالحة.');
+    }
+    if (marginType === 'PERCENT' && value > 200) {
+      throw new BadRequestException('النسبة المئوية يجب أن تكون بين 0 و 200.');
+    }
+    if (marginType === 'FIXED' && value > 1_000_000) {
+      throw new BadRequestException('المبلغ الثابت كبير جداً.');
+    }
+    const ids = Array.isArray(input.ids) ? input.ids.filter(Boolean).slice(0, 3000) : [];
+    const where: Prisma.ProductWhereInput = ids.length > 0 ? { id: { in: ids } } : {};
+    const selected = await this.prisma.product.findMany({ where, select: { id: true, costPrice: true } });
+    if (selected.length > 3000) throw new BadRequestException('الحد الأقصى 3000 منتج في العملية الجماعية.');
+
+    for (let i = 0; i < selected.length; i += 50) {
+      const batch = selected.slice(i, i + 50);
+      await Promise.all(batch.map((p) => this.prisma.product.update({
+        where: { id: p.id },
+        data: {
+          marginType,
+          marginValue: this.toDecimal(value),
+          salePrice: this.toDecimal(this.computeSalePrice(Number(p.costPrice), marginType, value)),
+        },
+      })));
+    }
+
+    await this.prisma.setting.upsert({
+      where: { key: 'pricing.defaultMargin' },
+      update: { value: { type: marginType, value } },
+      create: { key: 'pricing.defaultMargin', value: { type: marginType, value } },
+    });
+    return { count: selected.length, marginType, marginValue: value };
+  }
+
   async upsertFromSupplier(
     payload: {
       supplierProductId: string;

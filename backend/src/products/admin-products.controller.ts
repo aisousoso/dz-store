@@ -35,6 +35,11 @@ export class AdminProductsController {
     return this.products.bulkAssignCategory(body || {});
   }
 
+  @Post('apply-margin')
+  applyMargin(@Body() body: any) {
+    return this.products.applyGlobalMargin(body || {});
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);
