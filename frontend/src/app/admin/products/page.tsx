@@ -25,7 +25,7 @@ type ProductRow = {
 };
 
 type MarketingSettings = { storeUrl: string; facebookPage: string; instagram: string; tiktok: string; adsLibraryQuery: string; };
-const DEFAULT_MARKETING: MarketingSettings = { storeUrl: 'https://dz-store-algerie.vercel.app', facebookPage: '', instagram: '', tiktok: '', adsLibraryQuery: '' };
+const DEFAULT_MARKETING: MarketingSettings = { storeUrl: 'https://sahlhadz.vercel.app', facebookPage: '', instagram: '', tiktok: '', adsLibraryQuery: '' };
 const asNumber = (value: number | string | null | undefined) => Number(value ?? 0);
 
 export default function AdminProductsPage() {
@@ -196,7 +196,7 @@ export default function AdminProductsPage() {
   const storeBase = (marketing.storeUrl || 'https://dz-store-algerie.vercel.app').replace(/\/$/, '');
   const productLink = (p: ProductRow | null) => (p?.slug ? `${storeBase}/products/${p.slug}` : storeBase);
   const promoCaption = promoProduct
-    ? ` ★ ${promoProduct.name}\nالسعر: ${formatDzd(asNumber(promoProduct.salePrice))}\nاطلب الآن والدفع عند الاستلام ✓\nالرابط: ${productLink(promoProduct)}\n#الجزائر #تسوق #DZStore #COD`
+    ? ` ★ ${promoProduct.name}\nالسعر: ${formatDzd(asNumber(promoProduct.salePrice))}\nاطلب الآن والدفع عند الاستلام ✓\nالرابط: ${productLink(promoProduct)}\n#الجزائر #تسوق #Sahlhadz #COD`
     : 'اختر منتجاً لعرض نص ترويجي جاهز.';
 
   const copyText = async (text: string) => { try { await navigator.clipboard.writeText(text); setMessage('تم النسخ.'); } catch { setError('تعذر النسخ من المتصفح.'); } };
@@ -412,7 +412,7 @@ export default function AdminProductsPage() {
             </select>
           </label>
           <label className="block text-sm"><span className="text-slate-600">رابط المتجر / المنتج</span>
-            <input className="input mt-1" dir="ltr" value={marketing.storeUrl} onChange={(e) => setMarketing((m) => ({ ...m, storeUrl: e.target.value }))} placeholder="https://dz-store-algerie.vercel.app" />
+            <input className="input mt-1" dir="ltr" value={marketing.storeUrl} onChange={(e) => setMarketing((m) => ({ ...m, storeUrl: e.target.value }))} placeholder="https://sahlhadz.vercel.app" />
           </label>
         </div>
         <textarea className="input mt-4 min-h-[170px]" value={promoCaption} readOnly />

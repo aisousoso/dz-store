@@ -96,7 +96,7 @@ export function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-slate-100 py-4 text-center text-xs text-slate-500">© {year ?? ''} DZ Store - الجزائر</div>
+      <div className="border-t border-slate-100 py-4 text-center text-xs text-slate-500">© {year ?? ''} Sahlhadz - الجزائر</div>
     </footer>
   );
 }

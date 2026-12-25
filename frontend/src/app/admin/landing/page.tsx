@@ -7,8 +7,8 @@ import { ExternalLink, Copy, Globe, Link2 } from 'lucide-react';
 type MarketingSettings = { storeName: string; storeUrl: string; whatsapp: string };
 
 const DEFAULTS: MarketingSettings = {
-  storeName: 'DZ Store',
-  storeUrl: 'https://dz-store-algerie.vercel.app',
+  storeName: 'Sahlhadz',
+  storeUrl: 'https://sahlhadz.vercel.app',
   whatsapp: '',
 };
 

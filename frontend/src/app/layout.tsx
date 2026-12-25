@@ -14,16 +14,16 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://sahlhadz.vercel.app"),
   title: {
-    default: "DZ Store | متجر الجزائر - الدفع عند الاستلام",
-    template: "%s | DZ Store",
+    default: "Sahlhadz | سهله DZ - الدفع عند الاستلام",
+    template: "%s | Sahlhadz",
   },
-  description: "متجر إلكتروني جزائري شامل: تجميل، أزياء، ديكور، إلكترونيات، ومستلزمات صيفية. دفع عند الاستلام وتوصيل لـ 58 ولاية.",
-  keywords: ["متجر الجزائر", "الدفع عند الاستلام", "COD Algeria", "تسوق أونلاين الجزائر", "DZ Store"],
+  description: "متجر Sahlhadz الإلكتروني في الجزائر: تسوّق منتجات متنوعة مع الدفع عند الاستلام وتوصيل لـ 58 ولاية.",
+  keywords: ["Sahlhadz", "سهله DZ", "متجر الجزائر", "الدفع عند الاستلام", "COD Algeria", "تسوق أونلاين الجزائر"],
   openGraph: {
-    title: "DZ Store | متجر الجزائر",
-    description: "تسوق منتجات متنوعة مع الدفع عند الاستلام والتوصيل لكل الولايات.",
+    title: "Sahlhadz | سهله DZ",
+    description: "تسوّق منتجات متنوعة مع الدفع عند الاستلام والتوصيل لكل الولايات.",
     locale: "ar_DZ",
     type: "website",
   },

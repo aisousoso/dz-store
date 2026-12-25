@@ -127,7 +127,7 @@ export default async function Home() {
               <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <div className="text-sm text-teal-200 font-medium">DZ Store</div>
+                    <div className="text-sm text-teal-200 font-medium">Sahlhadz</div>
                     <div className="text-2xl font-extrabold mt-1">كل ما تحتاجه في مكان واحد</div>
                   </div>
                   <div className="size-12 rounded-2xl bg-white/10 flex items-center justify-center">
@@ -290,7 +290,7 @@ export default async function Home() {
       <section className="container-app pb-14">
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="card p-7 md:p-8 bg-white">
-            <span className="text-teal-700 font-bold text-sm">لماذا DZ Store؟</span>
+            <span className="text-teal-700 font-bold text-sm">لماذا Sahlhadz؟</span>
             <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-2 mb-6">تجربة شراء مصمّمة لراحة الزبون</h2>
             <div className="space-y-4">
               {[

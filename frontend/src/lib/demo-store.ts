@@ -1,4 +1,4 @@
-﻿export type DemoOrder = {
+export type DemoOrder = {
   id: string;
   orderNumber: string;
   customerName: string;
@@ -37,7 +37,7 @@ export function createDemoOrder(input: Omit<DemoOrder, 'id' | 'orderNumber' | 'c
     orderNumber: 'DZ-' + Date.now().toString().slice(-8),
     createdAt: now,
     status: 'PENDING_REVIEW',
-    statusHistory: [{ id: 'h1', toStatus: 'PENDING_REVIEW', note: 'تم استلام الطلب (وضع تجريبي)', createdAt: now }],
+    statusHistory: [{ id: 'h1', toStatus: 'PENDING_REVIEW', note: '?? ?????? ????? (??? ??????)', createdAt: now }],
   };
   orders.unshift(order);
   saveDemoOrders(orders);
@@ -56,7 +56,7 @@ export type DemoSettings = {
   marginByCategory: Record<string, number>;
 };
 export const DEFAULT_SETTINGS: DemoSettings = {
-  storeName: 'DZ Store',
+  storeName: 'Sahlhadz',
   whatsapp: '',
   defaultMarginPercent: 35,
   marginByCategory: { beauty: 40, fashion: 35, home: 35, electronics: 15, summer: 30 },

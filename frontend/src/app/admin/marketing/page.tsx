@@ -17,8 +17,8 @@ type MarketingSettings = {
 };
 
 const DEFAULTS: MarketingSettings = {
-  storeName: 'DZ Store',
-  storeUrl: 'https://dz-store-algerie.vercel.app',
+  storeName: 'Sahlhadz',
+  storeUrl: 'https://sahlhadz.vercel.app',
   facebookPage: '',
   instagram: '',
   tiktok: '',
@@ -86,7 +86,7 @@ export default function AdminMarketingPage() {
     }
   };
 
-  const caption = `🛍️ ${form.storeName}\nاطلب الآن من متجرنا:\n${form.storeUrl}\nالدفع عند الاستلام 🚚\n#الجزائر #تسوق #DZStore #COD`;
+  const caption = `🛍️ ${form.storeName}\nاطلب الآن من متجرنا:\n${form.storeUrl}\nالدفع عند الاستلام 🚚\n#الجزائر #تسوق #Sahlhadz #COD`;
   const adsLibraryUrl = `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DZ&is_targeted_country=false&media_type=all&q=${encodeURIComponent(form.adsLibraryQuery || form.storeName || 'ecommerce')}&search_type=keyword_unordered`;
   const tiktokCreativeUrl = 'https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en?region=DZ';
   const tiktokSearchUrl = form.tiktokAdsQuery
@@ -127,7 +127,7 @@ export default function AdminMarketingPage() {
             <div className="space-y-4">
               <label className="block text-sm">
                 <span className="text-slate-700 font-medium">اسم المتجر</span>
-                <input className="input mt-1" value={form.storeName} onChange={(e) => set('storeName', e.target.value)} placeholder="DZ Store" />
+                <input className="input mt-1" value={form.storeName} onChange={(e) => set('storeName', e.target.value)} placeholder="Sahlhadz" />
               </label>
               <label className="block text-sm">
                 <span className="text-slate-700 font-medium">رابط المتجر</span>

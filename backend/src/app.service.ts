@@ -1,10 +1,10 @@
-﻿import { Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class AppService {
   root() {
     return {
-      name: 'DZ Store API',
+      name: 'Sahlhadz API',
       status: 'ok',
       docs: '/api/health',
     };

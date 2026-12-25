@@ -1,4 +1,4 @@
-﻿import { Test, TestingModule } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
@@ -18,7 +18,7 @@ describe('AppController', () => {
     it('should return API status payload', () => {
       const res = appController.root();
       expect(res.status).toBe('ok');
-      expect(res.name).toContain('DZ Store');
+      expect(res.name).toContain('Sahlhadz');
     });
   });
 });
