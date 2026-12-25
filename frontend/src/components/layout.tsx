@@ -1,6 +1,6 @@
 ﻿'use client';
 import Link from 'next/link';
-import { ShoppingCart, Shield, Menu, X, Phone, Truck } from 'lucide-react';
+import { ShoppingCart, Menu, X, Phone, Truck } from 'lucide-react';
 import { useCart } from '@/store/cart';
 import { useEffect, useState } from 'react';
 
@@ -26,7 +26,6 @@ export function Header() {
           <Link href="/products" className="hover:text-teal-700">المنتجات</Link>
           <Link href="/products?category=summer" className="hover:text-teal-700">عروض صيفية</Link>
           <Link href="/track-order" className="hover:text-teal-700">تتبع الطلب</Link>
-          <Link href="/admin" className="hover:text-teal-700 flex items-center gap-1"><Shield className="size-4"/>الإدارة</Link>
         </nav>
         <div className="flex items-center gap-2">
           <Link href="/cart" className="btn btn-outline relative gap-2">
@@ -49,7 +48,6 @@ export function Header() {
             <Link href="/" onClick={()=>setOpen(false)}>الرئيسية</Link>
             <Link href="/products" onClick={()=>setOpen(false)}>المنتجات</Link>
             <Link href="/track-order" onClick={()=>setOpen(false)}>تتبع الطلب</Link>
-            <Link href="/admin" onClick={()=>setOpen(false)}>لوحة الإدارة</Link>
           </div>
         </div>
       )}
