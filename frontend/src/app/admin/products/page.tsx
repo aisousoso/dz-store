@@ -151,6 +151,23 @@ export default function AdminProductsPage() {
     finally { setSavingId(''); }
   };
 
+  const [deletingAll, setDeletingAll] = useState(false);
+  const deleteAllProducts = async () => {
+    if (!window.confirm(`تحذير: سيتم حذف جميع المنتجات غير المرتبطة بطلبات سابقة دفعة واحدة (${rows.length} منتج معروض حالياً).\nلن تُحذف المنتجات الموجودة داخل طلبات زبائن لحماية سجل الطلبات.\nلا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟`)) return;
+    const typed = window.prompt('للتأكيد النهائي، اكتب العبارة التالية Exactly:\nDELETE ALL');
+    if (typed !== 'DELETE ALL') { setError('لم يُكتب تأكيد الحذف بشكل صحيح، لم يُحذف شيء.'); return; }
+    setDeletingAll(true); setError(''); setMessage('');
+    try {
+      const res = await api<{ deleted: number; skipped: number }>('/admin/products/delete-all', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: typed }),
+      });
+      await load();
+      setMessage(`تم حذف ${res.deleted} منتجاً بنجاح.${res.skipped > 0 ? ` وتم الإبقاء على ${res.skipped} منتجاً مرتبطاً بطلبات سابقة لحماية سجل الطلبات.` : ''}`);
+    } catch (e: any) { setError(e.message || 'تعذر حذف المنتجات.'); }
+    finally { setDeletingAll(false); }
+  };
+
   const bulkPublish = async () => {
     const details = [
       'سيتم نشر جميع المنتجات المسودة في المتجر (تظهر في /products).',
@@ -212,6 +229,9 @@ export default function AdminProductsPage() {
         <div className="flex gap-2 flex-wrap">
           <Link className="btn btn-outline gap-2" href="/admin/categories"><FolderTree className="size-4" /> إدارة الفئات</Link>
           <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> تحديث</button>
+          <button className="btn btn-outline gap-2 text-red-700 border-red-200 hover:bg-red-50" onClick={() => void deleteAllProducts()} disabled={deletingAll || loading || rows.length === 0}>
+            <Trash2 className="size-4" /> {deletingAll ? 'جارٍ الحذف...' : 'حذف جميع المنتجات'}
+          </button>
         </div>
       </div>
 
@@ -233,7 +253,7 @@ export default function AdminProductsPage() {
       <div className="card mb-4 space-y-3 p-4">
         <div>
           <h2 className="font-bold">تصنيف جماعي</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-600">اختر فئة ثم طبّقها على <b>المنتجات الظاهرة حالياً</b> (حسب البحث/الفلتر). مفيد لتصنيف الدفعات المستوردة بسرعة.</p>
+          <p className="mt-1 text-xs leading-6 text-slate-600">اختر فئة ثم طبّقها على <b>المنتجات الظاهرة حالياً</b> (حسب البحث/الفلتر). مفيد لتصنيف المنتجات بسرعة.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
@@ -332,7 +352,7 @@ export default function AdminProductsPage() {
                 </tr>
               );
             })}
-            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>لا توجد منتجات مطابقة. يمكنك إضافة المنتجات يدوياً أو استيراد ملف XLSX/CSV.</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>لا توجد منتجات مطابقة. جرّب تغيير البحث أو الفلتر.</td></tr>}
             {loading && <tr><td className="p-8 text-center text-slate-500" colSpan={9}>جارٍ تحميل المنتجات...</td></tr>}
           </tbody>
         </table>

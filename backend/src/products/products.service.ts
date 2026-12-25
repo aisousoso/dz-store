@@ -223,6 +223,40 @@ export class ProductsService {
     return this.prisma.product.delete({ where: { id } });
   }
 
+  /** Explicit ADMIN-only destructive action with typed confirmation; preserves ordered products. */
+  async deleteAllProducts(input: { confirm?: string; actorId?: string | null }) {
+    if (input.confirm !== 'DELETE ALL') {
+      throw new BadRequestException('تأكيد الحذف غير صحيح. اكتب DELETE ALL للمتابعة.');
+    }
+    const all = await this.prisma.product.findMany({ select: { id: true } });
+    if (all.length === 0) return { deleted: 0, skipped: 0 };
+    const ids = all.map((p) => p.id);
+    const referenced = await this.prisma.orderItem.findMany({
+      where: { productId: { in: ids } },
+      distinct: ['productId'],
+      select: { productId: true },
+    });
+    const referencedIds = referenced.map((r) => r.productId);
+    await this.prisma.syncLogItem.updateMany({
+      where: { productId: { in: ids } },
+      data: { productId: null },
+    });
+    const result = await this.prisma.product.deleteMany({
+      where: { id: { in: ids, notIn: referencedIds } },
+    });
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: input.actorId || null,
+          action: 'PRODUCTS_DELETE_ALL',
+          entityType: 'Product',
+          after: { deleted: result.count, skipped: referencedIds.length },
+        },
+      });
+    } catch { /* audit must never break the main flow */ }
+    return { deleted: result.count, skipped: referencedIds.length };
+  }
+
   /** Explicit admin-controlled bulk category assignment. */
   async bulkAssignCategory(input: { ids?: string[]; categoryId?: string | null; onlyUncategorized?: boolean; q?: string }) {
     const ids = Array.isArray(input.ids) ? input.ids.filter(Boolean).slice(0, 3000) : [];

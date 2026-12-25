@@ -60,4 +60,31 @@ describe('ProductsService.applyGlobalMargin', () => {
     expect(create.mock.calls[0][0].data.marginType).toBe('PERCENT');
     expect(Number(create.mock.calls[0][0].data.marginValue)).toBe(30);
   });
+
+  it('requires typed confirmation before deleting all products', async () => {
+    const del = vi.fn();
+    const service = new ProductsService({ product: { deleteMany: del } } as any);
+    await expect(service.deleteAllProducts({ confirm: '' })).rejects.toThrow(BadRequestException);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('deletes unreferenced products and keeps products linked to order items', async () => {
+    const del = vi.fn(async () => ({ count: 2 }));
+    const unlink = vi.fn(async () => ({ count: 1 }));
+    const audit = vi.fn(async () => ({}));
+    const service = new ProductsService({
+      product: {
+        findMany: vi.fn(async () => [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }]),
+        deleteMany: del,
+      },
+      orderItem: { findMany: vi.fn(async () => [{ productId: 'p3' }]) },
+      syncLogItem: { updateMany: unlink },
+      auditLog: { create: audit },
+    } as any);
+    const res = await service.deleteAllProducts({ confirm: 'DELETE ALL', actorId: 'admin1' });
+    expect(res).toEqual({ deleted: 2, skipped: 1 });
+    expect(unlink).toHaveBeenCalledWith({ where: { productId: { in: ['p1', 'p2', 'p3'] } }, data: { productId: null } });
+    expect(del).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2', 'p3'], notIn: ['p3'] } } });
+    expect(audit).toHaveBeenCalled();
+  });
 });

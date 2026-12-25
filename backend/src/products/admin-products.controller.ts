@@ -1,6 +1,6 @@
 ﻿import { Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
-import { JwtAuthGuard, Roles, RolesGuard } from '../common/index.js';
+import { CurrentUser, JwtAuthGuard, Roles, RolesGuard } from '../common/index.js';
 
 @Controller('admin/products')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -38,6 +38,12 @@ export class AdminProductsController {
   @Post('apply-margin')
   applyMargin(@Body() body: any) {
     return this.products.applyGlobalMargin(body || {});
+  }
+
+  @Post('delete-all')
+  @Roles('ADMIN')
+  deleteAll(@Body() body: any, @CurrentUser() user: any) {
+    return this.products.deleteAllProducts({ confirm: body?.confirm, actorId: user?.id });
   }
 
   @Patch(':id')
