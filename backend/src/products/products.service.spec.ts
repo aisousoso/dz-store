@@ -48,4 +48,16 @@ describe('ProductsService.applyGlobalMargin', () => {
     await expect(service.applyGlobalMargin({ marginType: 'PERCENT', marginValue: 250 })).rejects.toThrow(BadRequestException);
     expect(update).not.toHaveBeenCalled();
   });
+
+  it('uses the saved default margin when creating a product without an explicit margin', async () => {
+    const create = vi.fn(async ({ data }: any) => data);
+    const service = new ProductsService({
+      setting: { findUnique: vi.fn(async () => ({ value: { type: 'PERCENT', value: 30 } })) },
+      product: { create },
+    } as any);
+    await service.create({ name: 'Test', costPrice: 1000 });
+    expect(Number(create.mock.calls[0][0].data.salePrice)).toBe(1300);
+    expect(create.mock.calls[0][0].data.marginType).toBe('PERCENT');
+    expect(Number(create.mock.calls[0][0].data.marginValue)).toBe(30);
+  });
 });

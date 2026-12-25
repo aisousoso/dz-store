@@ -131,8 +131,16 @@ export class ProductsService {
 
   async create(data: any) {
     const cost = Number(data.costPrice ?? 0);
-    const marginType = (data.marginType || 'FIXED') as 'FIXED' | 'PERCENT';
-    const marginValue = Number(data.marginValue ?? 0);
+    let marginType = (data.marginType || 'FIXED') as 'FIXED' | 'PERCENT';
+    let marginValue = Number(data.marginValue ?? 0);
+    if (data.salePrice == null && data.marginType == null && data.marginValue == null) {
+      const setting = await this.prisma.setting.findUnique({ where: { key: 'pricing.defaultMargin' } });
+      const def = setting?.value as { type?: string; value?: number } | null;
+      if (def && typeof def === 'object') {
+        marginType = def.type === 'PERCENT' ? 'PERCENT' : 'FIXED';
+        marginValue = Number(def.value || 0);
+      }
+    }
     const sale = data.salePrice != null ? Number(data.salePrice) : this.computeSalePrice(cost, marginType, marginValue);
     const slug = data.slug ? this.slugify(data.slug) : this.slugify(data.name);
     return this.prisma.product.create({
