@@ -63,7 +63,7 @@ export default function CheckoutPage() {
     <div className="container-app py-10 grid lg:grid-cols-3 gap-6">
       <form onSubmit={submit} className="lg:col-span-2 card p-6 space-y-4">
         <h1 className="text-2xl font-extrabold">إتمام الطلب</h1>
-        <p className="text-sm text-slate-600">الدفع عند الاستلام. سيتم مراجعة طلبك من الإدارة قبل إرساله للمورد.</p>
+        <p className="text-sm text-slate-600">الدفع عند الاستلام. سيتم مراجعة طلبك وتأكيده من الإدارة قبل الشحن.</p>
         {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
         <div className="grid md:grid-cols-2 gap-4">
           <div>

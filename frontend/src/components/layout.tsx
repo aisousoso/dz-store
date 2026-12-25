@@ -58,9 +58,28 @@ export function Header() {
   );
 }
 
+const FALLBACK_CATEGORIES = [
+  { slug: 'beauty', name: 'تجميل وعناية' },
+  { slug: 'home', name: 'ديكور منزلي' },
+  { slug: 'kitchen', name: 'مطبخ' },
+  { slug: 'summer', name: 'مستلزمات صيفية' },
+];
+
 export function Footer() {
   const [year, setYear] = useState<number | null>(null);
-  useEffect(() => setYear(new Date().getFullYear()), []);
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return;
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/categories`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setCategories(rows.slice(0, 5).map((c: { slug: string; name: string }) => ({ slug: c.slug, name: c.name })));
+        }
+      })
+      .catch(() => { /* keep fallback */ });
+  }, []);
   return (
     <footer className="mt-16 border-t border-slate-200 bg-white">
       <div className="container-app py-10 grid gap-8 md:grid-cols-4 text-sm text-slate-600">
@@ -82,9 +101,9 @@ export function Footer() {
         <div>
           <div className="font-bold text-slate-900 mb-2">الفئات</div>
           <div className="flex flex-col gap-2">
-            <Link href="/products?category=beauty" className="hover:text-teal-700">تجميل وعناية</Link>
-            <Link href="/products?category=electronics" className="hover:text-teal-700">هواتف وإكسسوارات</Link>
-            <Link href="/products?category=summer" className="hover:text-teal-700">مستلزمات صيفية</Link>
+            {categories.map((c) => (
+              <Link key={c.slug} href={`/products?category=${encodeURIComponent(c.slug)}`} className="hover:text-teal-700">{c.name}</Link>
+            ))}
           </div>
         </div>
         <div>

@@ -45,7 +45,7 @@ export default function AdminOrdersPage() {
       <div className="flex items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-extrabold">الطلبات</h1>
-          <p className="text-sm text-slate-600">مراجعة، اعتماد، ثم إرسال للمورد (API رسمية فقط).</p>
+          <p className="text-sm text-slate-600">مراجعة الطلبات، اعتمادها، وتحديث حالات التوصيل.</p>
         </div>
         <button className="btn btn-outline" onClick={load}>تحديث</button>
       </div>

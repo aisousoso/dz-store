@@ -12,7 +12,7 @@ export default function AdminShippingPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold">أسعار التوصيل الفعلية</h1>
         <p className="text-sm text-slate-600 mt-1">
-          الأسعار المعتمدة من جدول شحن سوقلي (sawa9ly.app/shipping): توصيل للمنزل أو استلام من مكتب التوصيل، مع مدة التوصيل المتوقعة. تُطبّق في الخادم عند إنشاء الطلب.
+          أسعار الشحن المعتمدة: توصيل للمنزل أو استلام من مكتب التوصيل، مع مدة التوصيل المتوقعة. تُطبّق في الخادم عند إنشاء الطلب.
         </p>
       </div>
 

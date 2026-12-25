@@ -197,9 +197,12 @@ export class OrdersService {
   }
 
   async getPublicOrder(orderNumber: string, phone: string) {
+    if (!orderNumber?.trim() || !phone?.trim()) {
+      throw new BadRequestException('رقم الطلب ورقم الهاتف مطلوبان.');
+    }
     const normalized = this.normalizePhone(phone);
     const order = await this.prisma.order.findFirst({
-      where: { orderNumber, customerPhone: normalized },
+      where: { orderNumber: orderNumber.trim(), customerPhone: normalized },
       include: {
         items: {
           include: {
@@ -214,6 +217,7 @@ export class OrdersService {
         statusHistory: { orderBy: { createdAt: 'desc' } },
       },
     });
+    if (!order) throw new NotFoundException('الطلب غير موجود. تأكد من رقم الطلب ورقم الهاتف.');
     return withItemImages(order);
   }
 

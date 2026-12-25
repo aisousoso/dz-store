@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { OrdersService } from './orders.service.js';
 
@@ -39,5 +40,19 @@ describe('OrdersService order item images', () => {
     const result = await makeService().getPublicOrder('ORD-1', '0550000000');
     expect(result.items[0].imageUrl).toBe('https://example.com/a.jpg');
     expect(result.items[0].product.slug).toBe('test');
+  });
+
+  it('rejects missing tracking parameters with 400 instead of crashing', async () => {
+    await expect(makeService().getPublicOrder('ORD-1', '')).rejects.toThrow(BadRequestException);
+    await expect(makeService().getPublicOrder('', '0550000000')).rejects.toThrow(BadRequestException);
+  });
+
+  it('returns 404 for an unknown order instead of null', async () => {
+    const svc = new OrdersService(
+      { order: { findFirst: async () => null } } as any,
+      {} as any,
+      {} as any,
+    );
+    await expect(svc.getPublicOrder('ORD-UNKNOWN', '0550000000')).rejects.toThrow(NotFoundException);
   });
 });
