@@ -1,5 +1,5 @@
 ﻿import Link from 'next/link';
-import { ArrowLeft, Truck, ShieldCheck, BadgeCheck, Package, Star, PhoneCall, Clock3, MapPin, Sparkles, ChevronLeft, ShoppingBag, Headphones, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Truck, ShieldCheck, BadgeCheck, Package, PhoneCall, Clock3, MapPin, Sparkles, ChevronLeft, ShoppingBag, Headphones, CheckCircle2 } from 'lucide-react';
 import { formatDzd } from '@/lib/api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -195,7 +195,6 @@ export default async function Home() {
           {HOME_CATEGORIES.map((c) => (
             <Link key={c.slug + c.name} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
               <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={c.image} alt={c.name} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                 <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
@@ -232,7 +231,6 @@ export default async function Home() {
                   <Link key={p.id} href={`/products/${p.slug}`} className="group card overflow-hidden bg-white hover:shadow-lg transition-all duration-200">
                     <div className="aspect-square bg-slate-100 overflow-hidden relative">
                       {img ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img src={img} alt={p.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-300" loading="lazy" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-slate-400"><ShoppingBag className="size-10" /></div>

@@ -92,7 +92,6 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
         <div>
           <div className="card overflow-hidden bg-slate-100 aspect-square">
             {mainImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={mainImage} alt={product.name} className="w-full h-full object-contain bg-white" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-slate-400"><ShoppingBag className="size-16" /></div>
@@ -109,7 +108,6 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
                   className={`aspect-square rounded-xl overflow-hidden border-2 bg-white ${idx === selectedImage ? 'border-teal-600 ring-2 ring-teal-100' : 'border-slate-200 hover:border-slate-300'}`}
                   aria-label={`صورة ${idx + 1}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url} alt={`${product.name} ${idx + 1}`} className="w-full h-full object-cover" loading="lazy" />
                 </button>
               ))}
@@ -178,7 +176,6 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {images.map((url, idx) => (
               <button key={`gallery-${url}-${idx}`} type="button" onClick={() => { setSelectedImage(idx); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="card overflow-hidden bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={url} alt={`${product.name} - صورة ${idx + 1}`} className="w-full aspect-square object-contain bg-white" loading="lazy" />
               </button>
             ))}
@@ -195,7 +192,6 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {related.map((p) => (
               <Link key={p.id} href={'/products/' + p.slug} className="card overflow-hidden hover:shadow-md transition">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.image} alt={p.name} className="aspect-square object-cover bg-slate-100" loading="lazy" />
                 <div className="p-3">
                   <div className="font-bold text-sm line-clamp-2 min-h-[2.5rem]">{p.name}</div>

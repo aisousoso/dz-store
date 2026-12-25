@@ -234,7 +234,7 @@ export default function AdminAgentsPage() {
                   )}
                 </div>
               ))}
-              {runs.length === 0 && <div className="text-sm text-slate-500">لا يوجد نشاط بعد. اضغط "تشغيل الآن" للتجربة.</div>}
+              {runs.length === 0 && <div className="text-sm text-slate-500">لا يوجد نشاط بعد. اضغط &quot;تشغيل الآن&quot; للتجربة.</div>}
             </div>
           </div>
         </div>

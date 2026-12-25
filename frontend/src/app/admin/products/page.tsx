@@ -303,7 +303,6 @@ export default function AdminProductsPage() {
                   <td className="p-2">
                     <div className="flex items-center gap-1.5">
                       {product.images?.[0]?.url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img src={product.images[0].url} alt={product.name} className="size-10 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0" />
                       ) : (
                         <div className="size-10 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 text-[10px] shrink-0">لا</div>
@@ -358,7 +357,6 @@ export default function AdminProductsPage() {
                 {imageDraft.length === 0 && <div className="text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl p-4">لا توجد صور. أضف رابط صورة أدناه.</div>}
                 {imageDraft.map((url, idx) => (
                   <div key={`${url}-${idx}`} className="flex items-center gap-3 border border-slate-200 rounded-xl p-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={url} alt="" className="size-16 rounded-lg object-cover bg-slate-100 border border-slate-200" onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = '0.3'; }} />
                     <div className="flex-1 min-w-0">
                       <div className="text-xs text-slate-500 mb-1">{idx === 0 ? 'الصورة الرئيسية' : `صورة ${idx + 1}`}</div>
@@ -425,7 +423,7 @@ export default function AdminProductsPage() {
           <button type="button" className="btn btn-outline gap-2" onClick={() => openLink(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DZ&media_type=all&q=${encodeURIComponent(marketing.adsLibraryQuery || promoProduct?.name || 'ecommerce')}&search_type=keyword_unordered`)}><ExternalLink className="size-4" /> فتح Ads Library</button>
           <button type="button" className="btn btn-outline gap-2" onClick={() => openLink('https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en?region=DZ')}><ExternalLink className="size-4" /> TikTok Creative Center</button>
         </div>
-        <p className="text-xs text-slate-500 mt-3">روابط السوشيال تُحفظ من صفحة "التسويق والسوشيال". لا يوجد نشر تلقائي.</p>
+        <p className="text-xs text-slate-500 mt-3">روابط السوشيال تُحفظ من صفحة &quot;التسويق والسوشيال&quot;. لا يوجد نشر تلقائي.</p>
       </div>
     </AdminShell>
   );

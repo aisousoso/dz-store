@@ -1,5 +1,6 @@
 ﻿'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/store/cart';
 import { api, formatDzd } from '@/lib/api';
@@ -56,7 +57,7 @@ export default function CheckoutPage() {
   };
 
   if (items.length === 0) {
-    return <div className="container-app py-10"><div className="card p-8 text-center">السلة فارغة. <a href="/products" className="text-teal-700 font-semibold">تصفح المنتجات</a></div></div>;
+    return <div className="container-app py-10"><div className="card p-8 text-center">السلة فارغة. <Link href="/products" className="text-teal-700 font-semibold">تصفح المنتجات</Link></div></div>;
   }
 
   return (

@@ -1,5 +1,5 @@
 ﻿'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api, formatDzd, DEMO_MODE } from '@/lib/api';
@@ -30,7 +30,7 @@ export default function ProductsClient() {
   const [pages, setPages] = useState(1);
   const add = useCart((s) => s.add);
 
-  const load = async (nextPage = 1) => {
+  const load = useCallback(async (nextPage = 1) => {
     setLoading(true);
     setError('');
     try {
@@ -59,9 +59,12 @@ export default function ProductsClient() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [q, category]);
 
-  useEffect(() => { void load(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [category]);
+  // Keep latest load without re-fetching on every keystroke in the search box.
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+  useEffect(() => { void loadRef.current(1); }, [category]);
 
   useEffect(() => {
     if (DEMO_MODE) return;
@@ -75,7 +78,7 @@ export default function ProductsClient() {
   }, []);
 
   const filtered = useMemo(() => {
-    let list = [...products];
+    const list = [...products];
     if (sort === 'price-asc') list.sort((a, b) => Number(a.salePrice) - Number(b.salePrice));
     if (sort === 'price-desc') list.sort((a, b) => Number(b.salePrice) - Number(a.salePrice));
     if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -146,7 +149,6 @@ export default function ProductsClient() {
                 <div key={p.id} className="card overflow-hidden flex flex-col group">
                   <Link href={`/products/${p.slug}`} className="aspect-square bg-slate-100 block overflow-hidden">
                     {img ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={img} alt={p.name} className="w-full h-full object-cover group-hover:scale-[1.02] transition" loading="lazy" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-400"><ShoppingBag className="size-10" /></div>

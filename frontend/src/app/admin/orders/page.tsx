@@ -4,8 +4,6 @@ import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
 import { OrderItemImage } from '@/components/order-item-image';
 
-const STATUSES = ['PENDING_REVIEW','APPROVED','REJECTED','SENT_TO_SUPPLIER','SUPPLIER_CONFIRMED','SHIPPED','DELIVERED','CANCELLED','FAILED'];
-
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
