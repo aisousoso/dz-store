@@ -53,6 +53,7 @@ export default function AdminImportPage() {
   const [categoryId, setCategoryId] = useState('');
   const [busy, setBusy] = useState(false);
   const [arabicBusy, setArabicBusy] = useState(false);
+  const [bilingualBusy, setBilingualBusy] = useState(false);
   const [arabicNotice, setArabicNotice] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -127,6 +128,17 @@ export default function AdminImportPage() {
     } finally { setArabicBusy(false); }
   };
 
+  const restoreBilingualNames = async () => {
+    if (!window.confirm('سيتم استعادة عناوين المنتجات الثنائية (فرنسي + عربي) كما في ملف المورد، مع الإبقاء على الأسعار والصور وروابط المنتجات. هل تريد المتابعة؟')) return;
+    setBilingualBusy(true); setError(''); setArabicNotice('');
+    try {
+      const res = await api<{ updated: number; unchanged: number; total: number }>('/admin/products/restore-bilingual-names', { method: 'POST', body: '{}' });
+      setArabicNotice(`تم تحديث ${res.updated} منتجاً لعرض العنوان بالعربية والفرنسية (من أصل ${res.total}).`);
+    } catch (e: any) {
+      setError(e.message || 'تعذر استعادة العناوين الثنائية.');
+    } finally { setBilingualBusy(false); }
+  };
+
   return (
     <AdminShell>
       <div className="mb-6">
@@ -138,13 +150,18 @@ export default function AdminImportPage() {
 
       <div className="card mb-6 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-teal-200 bg-teal-50/50">
         <div>
-          <div className="font-bold text-slate-900 text-sm">أسماء المنتجات بالعربية</div>
-          <p className="text-xs text-slate-600 mt-0.5">إن كانت منتجاتك المستوردة سابقاً بأسماء فرنسية أو ثنائية اللغة، حوّلها الآن إلى العربية دون تغيير الأسعار أو الروابط.</p>
+          <div className="font-bold text-slate-900 text-sm">صيغة عناوين المنتجات</div>
+          <p className="text-xs text-slate-600 mt-0.5">اختر الصيغة: «فرنسي + عربي» كما في ملف المورد، أو «عربي فقط». لا يتغير السعر أو الصورة أو الرابط.</p>
           {arabicNotice && <p className="text-xs font-semibold text-teal-800 mt-1">{arabicNotice}</p>}
         </div>
-        <button className="btn btn-primary shrink-0" disabled={arabicBusy} onClick={() => void convertExistingNames()}>
-          {arabicBusy ? 'جارٍ التحويل...' : 'تحويل أسماء المنتجات إلى العربية'}
-        </button>
+        <div className="flex gap-2 flex-wrap shrink-0">
+          <button className="btn btn-primary" disabled={bilingualBusy || arabicBusy} onClick={() => void restoreBilingualNames()}>
+            {bilingualBusy ? 'جارٍ التطبيق...' : 'عرض فرنسي + عربي'}
+          </button>
+          <button className="btn btn-outline" disabled={arabicBusy || bilingualBusy} onClick={() => void convertExistingNames()}>
+            {arabicBusy ? 'جارٍ التحويل...' : 'عربي فقط'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-start gap-2"><AlertTriangle className="size-5 shrink-0" />{error}</div>}

@@ -284,6 +284,21 @@ export class ProductsService {
     return Number(text);
   }
 
+  /** Return a bilingual "French – Arabic" title, preserving the supplier name when it already contains both. */
+  toBilingualProductName(raw: string): { name: string; original: string } {
+    const text = String(raw ?? '').trim().replace(/\s+/g, ' ');
+    if (!text) return { name: '', original: '' };
+    const hasAr = /[\u0600-\u06FF]/.test(text);
+    const hasLat = /[A-Za-z]{2,}/.test(text);
+    if (hasAr && hasLat) return { name: text, original: '' };
+
+    const mapped = ARABIC_NAME_MAP[text];
+    if (mapped) return { name: `${text} – ${mapped}`, original: text };
+
+    if (hasAr && !hasLat) return { name: text, original: '' };
+    return { name: text, original: '' };
+  }
+
   /** Prefer the Arabic portion of a supplier "French – Arabic" name, or an exact FR->AR mapping. */
   toArabicProductName(raw: string): { name: string; original: string } {
     const text = String(raw ?? '').trim();
@@ -344,6 +359,56 @@ export class ProductsService {
     return { updated, unchanged, total: all.length };
   }
 
+  /** Restore bilingual supplier titles: "French – Arabic" exactly as in source sheets. */
+  async restoreBilingualNames(input: { actorId?: string | null; ids?: string[] }) {
+    const where = Array.isArray(input.ids) && input.ids.length > 0
+      ? { id: { in: input.ids.filter(Boolean).slice(0, 3000) } }
+      : {};
+    const all = await this.prisma.product.findMany({ where, select: { id: true, name: true, description: true } });
+    let updated = 0;
+    let unchanged = 0;
+    for (let i = 0; i < all.length; i += 50) {
+      await Promise.all(all.slice(i, i + 50).map(async (p) => {
+        const name = String(p.name || '').trim();
+        const desc = String(p.description || '').trim();
+        const hasAr = /[\u0600-\u06FF]/.test(name);
+        const hasLat = /[A-Za-z]{2,}/.test(name);
+        let nextName = name;
+        let nextDesc = desc;
+
+        if (hasAr && hasLat) {
+          // Already bilingual (as in supplier file).
+          nextName = name;
+        } else if (hasAr && !hasLat && desc && /[A-Za-z]{2,}/.test(desc) && !/[\u0600-\u06FF]/.test(desc) && desc.length <= 180 && !/[\n\r]/.test(desc)) {
+          // We previously split bilingual into Arabic name + French description.
+          nextName = `${desc} – ${name}`;
+        } else if (!hasAr && hasLat) {
+          // French-only name: map to bilingual if we know Arabic.
+          const mappedArabic = ARABIC_NAME_MAP[name] || ARABIC_NAME_MAP[name.replace(/\s+/g, ' ')];
+          if (mappedArabic) nextName = `${name} – ${mappedArabic}`;
+        }
+
+        if (nextName === name) { unchanged++; return; }
+        await this.prisma.product.update({
+          where: { id: p.id },
+          data: { name: nextName, description: nextDesc || null },
+        });
+        updated++;
+      }));
+    }
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: input.actorId || null,
+          action: 'PRODUCTS_BILINGUAL_NAMES',
+          entityType: 'Product',
+          after: { updated, unchanged },
+        },
+      });
+    } catch { /* audit must never break the main flow */ }
+    return { updated, unchanged, total: all.length };
+  }
+
   /** Explicit admin upload of a local XLSX/CSV sheet; no supplier API or scraping. */
   async importFromSheet(input: {
     rows?: Array<{ name?: string; price?: string | number; imageUrl?: string }>;
@@ -382,7 +447,7 @@ export class ProductsService {
       const row = rows[i] || {};
       const rawName = String(row.name ?? '').trim();
       if (!rawName) { errors.push({ row: i + 1, reason: 'الاسم مفقود' }); continue; }
-      const { name, original } = this.toArabicProductName(rawName);
+      const name = rawName.replace(/\s+/g, ' ');
       const price = this.parseSheetPrice(row.price);
       if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) {
         errors.push({ row: i + 1, reason: 'السعر غير صالح' });
@@ -398,7 +463,6 @@ export class ProductsService {
       payloads.push({
         name,
         slug,
-        description: original || null,
         costPrice: price,
         salePrice: priceMode === 'COST' ? this.computeSalePrice(price, marginType, marginValue) : price,
         marginType,

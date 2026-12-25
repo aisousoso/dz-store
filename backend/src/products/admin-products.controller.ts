@@ -58,6 +58,12 @@ export class AdminProductsController {
     return this.products.applyArabicNames({ actorId: user?.id, ids: body?.ids });
   }
 
+  @Post('restore-bilingual-names')
+  @Roles('ADMIN')
+  restoreBilingualNames(@Body() body: any, @CurrentUser() user: any) {
+    return this.products.restoreBilingualNames({ actorId: user?.id, ids: body?.ids });
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const p = await this.products.update(id, body);
