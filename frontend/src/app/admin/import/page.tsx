@@ -4,9 +4,9 @@ import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
 import { Upload, CheckCircle2, FileSpreadsheet, AlertTriangle } from 'lucide-react';
 
-type SheetRow = { imageUrl: string; name: string; price: string };
+type SheetRow = { imageUrl: string; name: string; price: string; description: string; images: string };
 type Category = { id: string; name: string; isActive: boolean };
-type ImportResult = { created: number; skipped: number; total: number; priceMode: string; errors: Array<{ row: number; reason: string }> };
+type ImportResult = { created: number; updated: number; unchanged: number; skipped: number; total: number; priceMode: string; errors: Array<{ row: number; reason: string }> };
 
 function cellText(value: unknown): string {
   if (value == null) return '';
@@ -22,15 +22,17 @@ function mapColumns(rows: unknown[][]): SheetRow[] {
   const matrix = rows.map((r) => Array.isArray(r) ? r.map(cellText) : [cellText(r)]);
   const first = matrix[0] || [];
   const header = hasHeader(first);
-  let idxImg = 0, idxName = 1, idxPrice = 2;
+  let idxImg = 0, idxName = 1, idxPrice = 2, idxDesc = -1, idxImages = -1;
   if (header) {
     const find = (re: RegExp, fallback: number) => {
       const i = first.findIndex((c) => re.test(c));
       return i >= 0 ? i : fallback;
     };
-    idxImg = find(/(صورة|image|url|رابط)/i, 0);
+    idxImg = find(/(صورة|image|url|رابط الصور|روابط صور|صور|photo|img)/i, 0);
     idxName = find(/(الاسم|اسم المنتج|name|product|titre|title)/i, 1);
     idxPrice = find(/(السعر|price|prix|sale|cost|تكلفة)/i, 2);
+    idxDesc = find(/(الوصف|description|desc)/i, -1);
+    idxImages = find(/(روابط صور المنتج|روابط الصور|images|gallery|صور المنتج)/i, -1);
   }
   const data = header ? matrix.slice(1) : matrix;
   return data
@@ -38,8 +40,10 @@ function mapColumns(rows: unknown[][]): SheetRow[] {
       imageUrl: r[idxImg] || '',
       name: r[idxName] || '',
       price: r[idxPrice] || '',
+      description: idxDesc >= 0 ? (r[idxDesc] || '') : '',
+      images: idxImages >= 0 ? (r[idxImages] || '') : '',
     }))
-    .filter((r) => r.name || r.price || r.imageUrl);
+    .filter((r) => r.name || r.price || r.imageUrl || r.description || r.images);
 }
 
 export default function AdminImportPage() {
@@ -51,6 +55,7 @@ export default function AdminImportPage() {
   const [publish, setPublish] = useState(true);
   const [stock, setStock] = useState('10');
   const [categoryId, setCategoryId] = useState('');
+  const [updateExisting, setUpdateExisting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [arabicBusy, setArabicBusy] = useState(false);
   const [bilingualBusy, setBilingualBusy] = useState(false);
@@ -95,7 +100,8 @@ export default function AdminImportPage() {
       : priceMode === 'COST'
         ? 'سعر البيع = التكلفة (لا يوجد هامش محفوظ بعد)'
         : 'السعر في الملف يُعتبر سعر البيع النهائي مباشرة';
-    if (!window.confirm(`سيتم استيراد ${rows.length} صفاً من "${fileName}".\n${marginNote}\nالمنتجات المكررة تُتخطى تلقائياً. هل تريد المتابعة؟`)) return;
+        const modeNote = updateExisting ? 'المنتجات الموجودة سيتم تحديثها (إضافة وصف/صور ناقصة) بدون تكرار.' : 'المنتجات المكررة سيتم تخطيها.';
+    if (!window.confirm(`سيتم استيراد ${rows.length} صف من "${fileName}".\n${marginNote}\n${modeNote} هل تريد المتابعة؟`)) return;
     setBusy(true); setError(''); setResult(null);
     try {
       const res = await api<ImportResult>('/admin/products/import-xlsx', {
@@ -106,10 +112,11 @@ export default function AdminImportPage() {
           publish,
           stock: Math.max(0, Math.round(Number(stock) || 0)),
           categoryId: categoryId || null,
+          updateExisting,
         }),
       });
       setResult(res);
-      if (res.created > 0) setRows([]);
+      if (res.created > 0 || (res.updated || 0) > 0) setRows([]);
     } catch (e: any) {
       setError(e.message || 'تعذر استيراد المنتجات.');
     } finally {

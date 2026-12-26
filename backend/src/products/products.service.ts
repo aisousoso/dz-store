@@ -411,12 +411,13 @@ export class ProductsService {
 
   /** Explicit admin upload of a local XLSX/CSV sheet; no supplier API or scraping. */
   async importFromSheet(input: {
-    rows?: Array<{ name?: string; price?: string | number; imageUrl?: string }>;
+    rows?: Array<{ name?: string; price?: string | number; imageUrl?: string; description?: string; images?: string[] | string }>;
     priceMode?: 'COST' | 'SALE';
     publish?: boolean;
     stock?: number;
     categoryId?: string | null;
     actorId?: string | null;
+    updateExisting?: boolean;
   }) {
     const rows = Array.isArray(input.rows) ? input.rows.slice(0, 3000) : [];
     if (rows.length === 0) throw new BadRequestException('الملف لا يحتوي على صفوف للاستيراد.');
@@ -424,6 +425,7 @@ export class ProductsService {
     const publish = input.publish !== false;
     const stock = Math.max(0, Math.round(Number(input.stock ?? 0) || 0));
     const categoryId = input.categoryId ? String(input.categoryId) : null;
+    const updateExisting = input.updateExisting !== false;
     if (categoryId) {
       const cat = await this.prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
       if (!cat) throw new BadRequestException('الفئة المحددة غير موجودة.');
@@ -438,31 +440,63 @@ export class ProductsService {
       }
     }
 
-    const existing = await this.prisma.product.findMany({ select: { slug: true } });
+    const existing = await this.prisma.product.findMany({
+      select: { id: true, slug: true, description: true, images: { select: { url: true } } },
+    });
+    const bySlug = new Map(existing.map((p) => [p.slug, p]));
     const seen = new Set(existing.map((p) => p.slug));
     const errors: Array<{ row: number; reason: string }> = [];
-    const payloads: any[] = [];
+    const createPayloads: any[] = [];
+    const updatePayloads: Array<{ id: string; description?: string; images?: string[] }> = [];
+    let updated = 0;
+    let unchanged = 0;
+
+    const parseImages = (row: any): string[] => {
+      const out: string[] = [];
+      const push = (v: unknown) => {
+        const s = String(v ?? '').trim();
+        if (!s) return;
+        const parts = s.split(/[|\n,;]+/).map((x) => x.trim()).filter(Boolean);
+        for (const p of parts) if (/^https?:\/\/\S+$/i.test(p) && !out.includes(p)) out.push(p);
+      };
+      if (Array.isArray(row.images)) row.images.forEach(push); else push(row.images);
+      push(row.imageUrl);
+      return out.slice(0, 12);
+    };
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i] || {};
       const rawName = String(row.name ?? '').trim();
       if (!rawName) { errors.push({ row: i + 1, reason: 'الاسم مفقود' }); continue; }
       const name = rawName.replace(/\s+/g, ' ');
-      const price = this.parseSheetPrice(row.price);
+      const slug = this.slugify(name);
+      const description = String(row.description ?? '').trim().slice(0, 8000) || undefined;
+      const images = parseImages(row);
+      const price = this.parseSheetPrice(row.price as any);
+
+      if (seen.has(slug)) {
+        const ex = bySlug.get(slug);
+        if (!updateExisting || !ex) { errors.push({ row: i + 1, reason: 'مكرر (موجود مسبقاً أو في نفس الملف)' }); continue; }
+        const data: { id: string; description?: string; images?: string[] } = { id: ex.id };
+        if (description && !String(ex.description || '').trim()) data.description = description;
+        const existingUrls = new Set((ex.images || []).map((im: any) => String(im.url || '').trim()).filter(Boolean));
+        const merged = [...existingUrls];
+        for (const u of images) if (!existingUrls.has(u)) merged.push(u);
+        if (merged.length > existingUrls.size) data.images = merged.slice(0, 12);
+        if (data.description || data.images) updatePayloads.push(data); else unchanged++;
+        continue;
+      }
+      seen.add(slug);
       if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) {
         errors.push({ row: i + 1, reason: 'السعر غير صالح' });
         continue;
       }
-      const slug = this.slugify(name);
-      if (seen.has(slug)) { errors.push({ row: i + 1, reason: 'مكرر (موجود مسبقاً أو في نفس الملف)' }); continue; }
-      seen.add(slug);
-      let imageUrl = String(row.imageUrl ?? '').trim();
-      if (imageUrl && !/^https?:\/\/\S+$/i.test(imageUrl)) imageUrl = '';
       const marginType = priceMode === 'COST' ? defaultMargin.type : 'FIXED';
       const marginValue = priceMode === 'COST' ? defaultMargin.value : 0;
-      payloads.push({
+      createPayloads.push({
         name,
         slug,
+        description: description || null,
         costPrice: price,
         salePrice: priceMode === 'COST' ? this.computeSalePrice(price, marginType, marginValue) : price,
         marginType,
@@ -471,15 +505,20 @@ export class ProductsService {
         isPublished: publish,
         categoryId,
         supplierSource: 'XLSX',
-        images: imageUrl ? [imageUrl] : [],
+        images: images.length > 0 ? images : [],
       });
     }
 
     let created = 0;
-    for (let i = 0; i < payloads.length; i += 25) {
-      const batch = payloads.slice(i, i + 25);
+    for (let i = 0; i < createPayloads.length; i += 25) {
+      const batch = createPayloads.slice(i, i + 25);
       const done = await Promise.all(batch.map((p) => this.create(p)));
       created += done.length;
+    }
+    for (let i = 0; i < updatePayloads.length; i += 25) {
+      const batch = updatePayloads.slice(i, i + 25);
+      await Promise.all(batch.map((p) => this.update(p.id, { description: p.description, images: p.images })));
+      updated += batch.length;
     }
 
     try {
@@ -488,11 +527,11 @@ export class ProductsService {
           actorId: input.actorId || null,
           action: 'PRODUCTS_IMPORT_XLSX',
           entityType: 'Product',
-          after: { created, skipped: errors.length, priceMode, publish },
+          after: { created, updated, unchanged, skipped: errors.length, priceMode, publish },
         },
       });
     } catch { /* audit must never break the main flow */ }
-    return { created, skipped: errors.length, total: rows.length, priceMode, errors: errors.slice(0, 100) };
+    return { created, updated, unchanged, skipped: errors.length, total: rows.length, priceMode, errors: errors.slice(0, 100) };
   }
 
   /** Explicit admin-controlled bulk category assignment. */

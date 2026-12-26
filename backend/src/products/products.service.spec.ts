@@ -102,7 +102,7 @@ describe('ProductsService.applyGlobalMargin', () => {
     const create = vi.fn(async ({ data }: any) => data);
     const service = new ProductsService({
       setting: { findUnique: vi.fn(async () => ({ value: { type: 'PERCENT', value: 30 } })) },
-      product: { findMany: vi.fn(async () => [{ slug: 'existing-item' }]), create },
+      product: { findMany: vi.fn(async () => [{ id: 'ex1', slug: 'existing-item', description: null, images: [] }]), create },
       auditLog: { create: vi.fn(async () => ({})) },
     } as any);
     const res = await service.importFromSheet({
@@ -115,6 +115,7 @@ describe('ProductsService.applyGlobalMargin', () => {
       priceMode: 'COST',
       stock: 5,
       publish: true,
+      updateExisting: false,
     });
     expect(res.created).toBe(1);
     expect(res.skipped).toBe(3);
@@ -126,6 +127,43 @@ describe('ProductsService.applyGlobalMargin', () => {
     expect(data.images.create).toEqual([{ url: 'https://example.com/a.jpg', sortOrder: 0 }]);
     expect(data.isPublished).toBe(true);
     expect(data.stockQuantity).toBe(5);
+  });
+
+  it('updates existing products with description and multiple images from scraper sheet', async () => {
+    const create = vi.fn(async ({ data }: any) => data);
+    const update = vi.fn(async ({ where, data }: any) => ({ id: where.id, ...data }));
+    const createMany = vi.fn(async () => ({}));
+    const tx = {
+      productImage: { deleteMany: vi.fn(async () => ({})), createMany },
+      product: { update },
+    };
+    const service = new ProductsService({
+      $transaction: vi.fn(async (fn: any) => fn(tx)),
+      product: {
+        findMany: vi.fn(async () => [{ id: 'p1', slug: 'attelle-de-maintien', description: '', images: [{ url: 'https://img/1.jpg' }] }]),
+        create,
+        findUnique: vi.fn(async () => ({ id: 'p1' })),
+        update,
+      },
+      auditLog: { create: vi.fn(async () => ({})) },
+    } as any);
+    const res = await service.importFromSheet({
+      rows: [
+        { name: 'Attelle de maintien', price: '1200', description: 'وصف مفصل', images: 'https://img/1.jpg | https://img/2.jpg | https://img/3.jpg' },
+      ],
+      priceMode: 'SALE',
+      updateExisting: true,
+    });
+    expect(res.created).toBe(0);
+    expect(res.updated).toBe(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0].data.description).toBe('وصف مفصل');
+    expect(createMany).toHaveBeenCalledTimes(1);
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      { productId: 'p1', url: 'https://img/1.jpg', sortOrder: 0 },
+      { productId: 'p1', url: 'https://img/2.jpg', sortOrder: 1 },
+      { productId: 'p1', url: 'https://img/3.jpg', sortOrder: 2 },
+    ]);
   });
 
   it('uses sheet price as final sale price when priceMode is SALE', async () => {
