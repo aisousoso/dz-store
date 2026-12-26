@@ -175,7 +175,7 @@ export default function AdminImportPage() {
       {result && (
         <div className="card mb-4 border-green-200 bg-green-50 p-4 text-sm text-green-800">
           <div className="flex items-center gap-2 font-bold mb-1"><CheckCircle2 className="size-5" />اكتمل الاستيراد</div>
-          <div>أُضيف <b>{result.created}</b> منتجاً، وتُخطّى <b>{result.skipped}</b> صفاً من أصل {result.total}.</div>
+          <div>أُضيف <b>{result.created}</b>، تحديث <b>{result.updated || 0}</b>، بلا تغيير <b>{result.unchanged || 0}</b>، تخطّي <b>{result.skipped}</b> (من أصل {result.total}).</div>
           {result.errors?.length > 0 && (
             <details className="mt-2">
               <summary className="cursor-pointer font-medium">عرض أسباب التخطي ({result.errors.length})</summary>
@@ -251,6 +251,10 @@ export default function AdminImportPage() {
             <input className="input" type="number" min="0" dir="ltr" value={stock} onChange={(e) => setStock(e.target.value)} />
           </div>
           <div className="flex items-end pb-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input type="checkbox" className="size-4 accent-teal-700" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
+              تحديث المنتجات الموجودة (إضافة الوصف/الصور الناقصة بدون تكرار)
+            </label>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
               <input type="checkbox" className="size-4 accent-teal-700" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
               نشر المنتجات في المتجر مباشرة
