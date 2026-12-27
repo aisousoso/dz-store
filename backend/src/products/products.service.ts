@@ -3,6 +3,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ARABIC_NAME_MAP } from './arabic-name-map.js';
+import { buildCategoryRank } from './category-order.js';
 
 export type ProductListQuery = {
   q?: string;
@@ -58,16 +59,25 @@ export class ProductsService {
         : {}),
       ...(query.category ? { category: { slug: query.category } } : {}),
     };
-    const [items, total] = await Promise.all([
+    // Sort the whole published catalog by the live category order (التخييم و التنزه last),
+    // then paginate so "الكل" shows grouped categories instead of creation order.
+    // Within each category, newest products come first (stable sort preserves createdAt desc).
+    const [rank, matched] = await Promise.all([
+      buildCategoryRank(this.prisma),
       this.prisma.product.findMany({
         where,
         include: { images: { orderBy: { sortOrder: 'asc' } }, category: true },
         orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * limit,
-        take: limit,
       }),
-      this.prisma.product.count({ where }),
     ]);
+    const uncategorizedRank = rank.size;
+    matched.sort(
+      (a, b) =>
+        (rank.get(a.categoryId || '') ?? uncategorizedRank) -
+        (rank.get(b.categoryId || '') ?? uncategorizedRank),
+    );
+    const total = matched.length;
+    const items = matched.slice((page - 1) * limit, page * limit);
     return { items, total, page, limit, pages: Math.ceil(total / limit) };
   }
 

@@ -5,10 +5,24 @@ import { useSearchParams } from 'next/navigation';
 import { api, formatDzd, DEMO_MODE } from '@/lib/api';
 import { useCart } from '@/store/cart';
 import { ShoppingBag, Search, SlidersHorizontal } from 'lucide-react';
-import { CATEGORIES } from '@/lib/dz';
 import { searchProducts } from '@/lib/demo-data';
 
-const ICONS: Record<string, string> = { beauty: '✨', fashion: '👗', home: '🏠', electronics: '📱', summer: '🏕️' };
+const ICONS: Record<string, string> = {
+  beauty: '✨',
+  'حقيبة-الظهر-والموضة': '🎒',
+  home: '🏠',
+  kitchen: '🍳',
+  'التخييم-و-التنزه': '🏕️',
+};
+
+// Fallback mirrors the live category order (التخييم و التنزه last).
+const FALLBACK_CATEGORIES: { id: string; slug: string; name: string; icon?: string }[] = [
+  { id: 'beauty', slug: 'beauty', name: 'العناية و الجمال', icon: '✨' },
+  { id: 'fashion', slug: 'حقيبة-الظهر-والموضة', name: 'حقيبة الظهر والموضة', icon: '🎒' },
+  { id: 'home', slug: 'home', name: 'ديكور منزلي', icon: '🏠' },
+  { id: 'kitchen', slug: 'kitchen', name: 'مطبخ', icon: '🍳' },
+  { id: 'camping', slug: 'التخييم-و-التنزه', name: 'التخييم و التنزه', icon: '🏕️' },
+];
 
 type Product = {
   id: string; name: string; slug: string; description?: string; salePrice: number | string; stockQuantity: number;
@@ -19,7 +33,7 @@ export default function ProductsClient() {
   const sp = useSearchParams();
   const initialCategory = sp.get('category') || '';
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<{ id: string; slug: string; name: string; icon?: string }[]>(CATEGORIES.map((c) => ({ id: c.id, slug: c.slug, name: c.nameAr, icon: c.icon })));
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [q, setQ] = useState(sp.get('q') || '');
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState('featured');

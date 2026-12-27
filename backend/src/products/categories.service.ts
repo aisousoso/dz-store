@@ -1,9 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
-
-// Intentionally displayed as the last category in admin and storefront lists.
-const LAST_CATEGORY_NAME = 'التخييم و التنزه';
+import { orderCategoriesLast } from './category-order.js';
 
 @Injectable()
 export class CategoriesService {
@@ -22,18 +20,13 @@ export class CategoriesService {
     return `${base.slice(0, 71).replace(/-+$/g, '')}-${hash}`;
   }
 
-  private withLastCategory<T extends { name: string }>(items: T[]): T[] {
-    const isLast = (c: T) => c.name.replace(/\s+/g, ' ').trim() === LAST_CATEGORY_NAME;
-    return [...items.filter((c) => !isLast(c)), ...items.filter(isLast)];
-  }
-
   async listAdmin() {
     const [items, counts] = await Promise.all([
       this.prisma.category.findMany({ orderBy: [{ isActive: 'desc' }, { name: 'asc' }] }),
       this.prisma.product.groupBy({ by: ['categoryId'], _count: { _all: true } }),
     ]);
     const countMap = new Map(counts.map((c) => [c.categoryId, c._count._all]));
-    return this.withLastCategory(items).map((c) => ({ ...c, productCount: countMap.get(c.id) || 0 }));
+    return orderCategoriesLast(items).map((c) => ({ ...c, productCount: countMap.get(c.id) || 0 }));
   }
 
   async listPublic() {
@@ -42,7 +35,7 @@ export class CategoriesService {
       orderBy: { name: 'asc' },
       select: { id: true, name: true, slug: true },
     });
-    return this.withLastCategory(items);
+    return orderCategoriesLast(items);
   }
 
   async create(data: { name?: string; slug?: string; isActive?: boolean }) {

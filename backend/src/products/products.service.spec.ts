@@ -214,3 +214,53 @@ describe('ProductsService.applyGlobalMargin', () => {
     expect(update.mock.calls[0][0].data).toEqual({ name: 'دعامة قابلة للتعديل', description: 'Attelle de Maintien du Pouce' });
   });
 });
+
+describe('ProductsService.listPublic ordering', () => {
+  it('groups published products by live category order with التخييم و التنزه last', async () => {
+    const service = new ProductsService({
+      category: {
+        findMany: vi.fn(async () => [
+          { id: 'c-camp', name: 'التخييم و التنزه' },
+          { id: 'c-beauty', name: 'العناية و الجمال' },
+          { id: 'c-kitchen', name: 'مطبخ' },
+        ]),
+      },
+      product: {
+        findMany: vi.fn(async () => [
+          { id: 'p-camp', categoryId: 'c-camp' },
+          { id: 'p-kitchen', categoryId: 'c-kitchen' },
+          { id: 'p-none', categoryId: null },
+          { id: 'p-beauty', categoryId: 'c-beauty' },
+        ]),
+      },
+    } as any);
+    const res = await service.listPublic({ page: '1', limit: '10' });
+    expect(res.items.map((p: any) => p.id)).toEqual(['p-beauty', 'p-kitchen', 'p-camp', 'p-none']);
+    expect(res.total).toBe(4);
+    expect(res.pages).toBe(1);
+  });
+
+  it('paginates the category-ordered catalog consistently', async () => {
+    const service = new ProductsService({
+      category: {
+        findMany: vi.fn(async () => [
+          { id: 'c-beauty', name: 'العناية و الجمال' },
+          { id: 'c-camp', name: 'التخييم و التنزه' },
+        ]),
+      },
+      product: {
+        findMany: vi.fn(async () => [
+          { id: 'p-camp', categoryId: 'c-camp' },
+          { id: 'p-beauty-1', categoryId: 'c-beauty' },
+          { id: 'p-beauty-2', categoryId: 'c-beauty' },
+        ]),
+      },
+    } as any);
+    const first = await service.listPublic({ page: '1', limit: '2' });
+    const second = await service.listPublic({ page: '2', limit: '2' });
+    expect(first.items.map((p: any) => p.id)).toEqual(['p-beauty-1', 'p-beauty-2']);
+    expect(second.items.map((p: any) => p.id)).toEqual(['p-camp']);
+    expect(first.total).toBe(3);
+    expect(first.pages).toBe(2);
+  });
+});
