@@ -4,6 +4,8 @@ import { formatDzd } from '@/lib/api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+type Category = { id: string; name: string; slug: string };
+
 type Product = {
   id: string;
   name: string;
@@ -38,46 +40,55 @@ const steps = [
   { n: '3', title: 'استلم وادفع', desc: 'استلم طلبك عند الباب وادفع عند الاستلام.' },
 ];
 
-const HOME_CATEGORIES = [
-  {
-    slug: 'beauty',
-    name: 'تجميل وعناية',
-    sub: 'Beauty & Care',
-    icon: '✨',
+const CATEGORY_THEMES: Record<string, { sub: string; icon: string; image: string }> = {
+  beauty: {
+    sub: 'Beauty & Care', icon: '✨',
     image: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
   },
-  {
-    slug: 'fashion',
-    name: 'حقيبة الظهر والموضة',
-    sub: 'Backpacks & Fashion',
-    icon: '🎒',
+  'حقيبة-الظهر-والموضة': {
+    sub: 'Backpacks & Fashion', icon: '🎒',
     image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80',
   },
-  {
-    slug: 'home',
-    name: 'ديكور منزلي',
-    sub: 'Home Decor',
-    icon: '🏠',
+  home: {
+    sub: 'Home Decor', icon: '🏠',
     image: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=800&q=80',
   },
-  {
-    slug: 'summer',
-    name: 'مستلزمات صيفية',
-    sub: 'Summer Essentials',
-    icon: '🏕️',
-    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-  },
-  {
-    slug: 'kitchen',
-    name: 'مطبخ',
-    sub: 'Kitchen',
-    icon: '🍳',
+  kitchen: {
+    sub: 'Kitchen', icon: '🍳',
     image: 'https://images.unsplash.com/photo-1556911220-bffba0dcb6e7?auto=format&fit=crop&w=800&q=80',
   },
+  'التخييم-و-التنزه': {
+    sub: 'Camping & Hiking', icon: '🏕️',
+    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+  },
+};
+const FALLBACK_THEME = {
+  sub: 'تسوّق الآن', icon: '🛍️',
+  image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80',
+};
+// Fallback in the same order as the live category list (التخييم و التنزه last).
+const FALLBACK_CATEGORIES: Category[] = [
+  { id: 'beauty', name: 'العناية و الجمال', slug: 'beauty' },
+  { id: 'fashion', name: 'حقيبة الظهر والموضة', slug: 'حقيبة-الظهر-والموضة' },
+  { id: 'home', name: 'ديكور منزلي', slug: 'home' },
+  { id: 'kitchen', name: 'مطبخ', slug: 'kitchen' },
+  { id: 'camping', name: 'التخييم و التنزه', slug: 'التخييم-و-التنزه' },
 ];
 
+async function getHomeCategories(): Promise<Category[]> {
+  try {
+    const res = await fetch(`${API_BASE}/categories`, { next: { revalidate: 120 } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data.filter((c) => c?.id && c?.name && c?.slug) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function Home() {
-  const featured = await getFeaturedProducts();
+  const [featured, liveCategories] = await Promise.all([getFeaturedProducts(), getHomeCategories()]);
+  const homeCategories = liveCategories.length > 0 ? liveCategories : FALLBACK_CATEGORIES;
 
   return (
     <div className="bg-slate-50">
@@ -185,28 +196,32 @@ export default async function Home() {
           <div>
             <span className="text-teal-700 font-bold text-sm">الفئات</span>
             <h2 className="text-3xl font-extrabold text-slate-900 mt-1">تسوّق حسب الفئة</h2>
-            <p className="text-slate-600 mt-2">اختر الفئة المناسبة وابدأ التسوق بسرعة.</p>
+            <p className="text-slate-600 mt-2">اختر الفئة المناسبة ({homeCategories.map((c) => c.name).join(' • ')}) وابدأ التسوق بسرعة.</p>
           </div>
           <Link href="/products" className="inline-flex items-center gap-1 text-teal-700 font-semibold text-sm hover:underline">
             عرض كل المنتجات <ChevronLeft className="size-4" />
           </Link>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {HOME_CATEGORIES.map((c) => (
-            <Link key={c.slug + c.name} href={`/products?category=${c.slug}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
-              <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
-                <img src={c.image} alt={c.name} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
-                <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                  <div className="font-extrabold text-base md:text-lg leading-7">{c.name}</div>
-                  <div className="text-xs text-white/80 mt-1">{c.sub}</div>
-                  <div className="mt-3 text-xs font-semibold inline-flex items-center gap-1 text-teal-100">
-                    تصفّح الآن <ChevronLeft className="size-3.5" />
+          {homeCategories.map((c) => {
+            const theme = CATEGORY_THEMES[c.slug] || FALLBACK_THEME;
+            return (
+              <Link key={c.id} href={`/products?category=${encodeURIComponent(c.slug)}`} className="group card overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 border border-slate-200 bg-white">
+                <div className="aspect-[4/5] bg-slate-100 overflow-hidden relative">
+                  <img src={theme.image} alt={c.name} className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-300" loading="lazy" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
+                    <div className="text-xl mb-1" aria-hidden="true">{theme.icon}</div>
+                    <div className="font-extrabold text-base md:text-lg leading-7">{c.name}</div>
+                    <div className="text-xs text-white/80 mt-1">{theme.sub}</div>
+                    <div className="mt-3 text-xs font-semibold inline-flex items-center gap-1 text-teal-100">
+                      تصفّح الآن <ChevronLeft className="size-3.5" />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       </section>
 
