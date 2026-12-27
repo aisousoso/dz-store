@@ -4,10 +4,40 @@ import { ShoppingCart, Menu, X, Phone, Truck } from 'lucide-react';
 import { useCart } from '@/store/cart';
 import { useEffect, useState } from 'react';
 
+type LiveCategory = { id: string; name: string; slug: string };
+
+// Fallback matches the live category order (التخييم و التنزه last).
+const FALLBACK_CATEGORIES: LiveCategory[] = [
+  { id: 'beauty', name: 'العناية و الجمال', slug: 'beauty' },
+  { id: 'fashion', name: 'حقيبة الظهر والموضة', slug: 'حقيبة-الظهر-والموضة' },
+  { id: 'home', name: 'ديكور منزلي', slug: 'home' },
+  { id: 'kitchen', name: 'مطبخ', slug: 'kitchen' },
+  { id: 'camping', name: 'التخييم و التنزه', slug: 'التخييم-و-التنزه' },
+];
+
+function useLiveCategories(): LiveCategory[] {
+  const [categories, setCategories] = useState<LiveCategory[]>(FALLBACK_CATEGORIES);
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return;
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/categories`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          const valid = rows.filter((c) => c?.id && c?.name && c?.slug);
+          if (valid.length > 0) setCategories(valid);
+        }
+      })
+      .catch(() => { /* keep fallback */ });
+  }, []);
+  return categories;
+}
+
 export function Header() {
   const count = useCart((s) => s.count());
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const categories = useLiveCategories();
+  const featuredCategory = categories[categories.length - 1];
   useEffect(() => setMounted(true), []);
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
@@ -24,7 +54,7 @@ export function Header() {
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
           <Link href="/" className="hover:text-teal-700">الرئيسية</Link>
           <Link href="/products" className="hover:text-teal-700">المنتجات</Link>
-          <Link href="/products?category=summer" className="hover:text-teal-700">عروض صيفية</Link>
+          <Link href={`/products?category=${encodeURIComponent(featuredCategory.slug)}`} className="hover:text-teal-700">{featuredCategory.name}</Link>
           <Link href="/track-order" className="hover:text-teal-700">تتبع الطلب</Link>
         </nav>
         <div className="flex items-center gap-2">
@@ -55,28 +85,10 @@ export function Header() {
   );
 }
 
-const FALLBACK_CATEGORIES = [
-  { slug: 'beauty', name: 'تجميل وعناية' },
-  { slug: 'home', name: 'ديكور منزلي' },
-  { slug: 'kitchen', name: 'مطبخ' },
-  { slug: 'summer', name: 'مستلزمات صيفية' },
-];
-
 export function Footer() {
   const [year, setYear] = useState<number | null>(null);
-  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
-  useEffect(() => {
-    setYear(new Date().getFullYear());
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return;
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/categories`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (Array.isArray(rows) && rows.length > 0) {
-          setCategories(rows.slice(0, 5).map((c: { slug: string; name: string }) => ({ slug: c.slug, name: c.name })));
-        }
-      })
-      .catch(() => { /* keep fallback */ });
-  }, []);
+  const categories = useLiveCategories();
+  useEffect(() => setYear(new Date().getFullYear()), []);
   return (
     <footer className="mt-16 border-t border-slate-200 bg-white">
       <div className="container-app py-10 grid gap-8 md:grid-cols-4 text-sm text-slate-600">
@@ -98,7 +110,7 @@ export function Footer() {
           <div className="font-bold text-slate-900 mb-2">الفئات</div>
           <div className="flex flex-col gap-2">
             {categories.map((c) => (
-              <Link key={c.slug} href={`/products?category=${encodeURIComponent(c.slug)}`} className="hover:text-teal-700">{c.name}</Link>
+              <Link key={c.id} href={`/products?category=${encodeURIComponent(c.slug)}`} className="hover:text-teal-700">{c.name}</Link>
             ))}
           </div>
         </div>
