@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
-import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree, ImagePlus, Trash2, X, Upload } from 'lucide-react';
+import { Save, RefreshCw, Search, Copy, ExternalLink, FolderTree, ImagePlus, Trash2, X, Upload, Download } from 'lucide-react';
+import { downloadProductsXlsx } from '@/lib/export-products-xlsx';
 
 type Category = { id: string; name: string; slug: string; isActive: boolean; productCount?: number };
 type ProductImage = { id?: string; url: string; sortOrder?: number };
@@ -48,6 +49,7 @@ export default function AdminProductsPage() {
   const [imageDraft, setImageDraft] = useState<string[]>([]);
   const [newImageUrl, setNewImageUrl] = useState('');
   const [descriptionDraft, setDescriptionDraft] = useState('');
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   const load = async () => {
     setLoading(true); setError('');
@@ -77,6 +79,18 @@ export default function AdminProductsPage() {
   };
 
   useEffect(() => { void load(); }, []);
+
+  const exportXlsx = async () => {
+    setExportingXlsx(true); setError(''); setMessage('');
+    try {
+      const res = await downloadProductsXlsx(rows, categories);
+      setMessage(`تم تحميل ملف XLSX فيه ${res.count} منتجاً موزّعة على ${res.sheets} ورقة حسب التصنيف (الورقة الأولى «كل المنتجات» قابلة لإعادة الاستيراد).`);
+    } catch (e: any) {
+      setError(e.message || 'تعذر تصدير ملف XLSX.');
+    } finally {
+      setExportingXlsx(false);
+    }
+  };
 
   const filtered = useMemo(() => rows.filter((product) => {
     const matchesText = !q.trim() || `${product.name} ${product.sku || ''}`.toLowerCase().includes(q.trim().toLowerCase());
@@ -227,6 +241,9 @@ export default function AdminProductsPage() {
           <p className="mt-1 text-sm text-slate-600">التعديلات تُحفظ في قاعدة البيانات الفعلية. صنّف المنتج ثم احفظه، أو استخدم التصنيف الجماعي.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-primary gap-2" onClick={() => void exportXlsx()} disabled={exportingXlsx || loading || rows.length === 0}>
+            <Download className="size-4" /> {exportingXlsx ? 'جارٍ التصدير...' : 'تحميل XLSX حسب التصنيف'}
+          </button>
           <Link className="btn btn-outline gap-2" href="/admin/import"><Upload className="size-4" /> استيراد XLSX</Link>
           <Link className="btn btn-outline gap-2" href="/admin/categories"><FolderTree className="size-4" /> إدارة الفئات</Link>
           <button className="btn btn-outline gap-2" onClick={() => void load()} disabled={loading}><RefreshCw className="size-4" /> تحديث</button>

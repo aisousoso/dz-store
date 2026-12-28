@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { api, formatDzd } from '@/lib/api';
-import { Upload, CheckCircle2, FileSpreadsheet, AlertTriangle } from 'lucide-react';
+import { Upload, CheckCircle2, FileSpreadsheet, AlertTriangle, Download } from 'lucide-react';
+import { downloadAllProductsXlsx } from '@/lib/export-products-xlsx';
 
 type SheetRow = { imageUrl: string; name: string; price: string; description: string; images: string };
 type Category = { id: string; name: string; isActive: boolean };
@@ -59,6 +60,8 @@ export default function AdminImportPage() {
   const [busy, setBusy] = useState(false);
   const [arabicBusy, setArabicBusy] = useState(false);
   const [bilingualBusy, setBilingualBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportNotice, setExportNotice] = useState('');
   const [arabicNotice, setArabicNotice] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -146,14 +149,32 @@ export default function AdminImportPage() {
     } finally { setBilingualBusy(false); }
   };
 
+  const exportXlsx = async () => {
+    setExportBusy(true); setError(''); setExportNotice('');
+    try {
+      const res = await downloadAllProductsXlsx();
+      setExportNotice(`تم تحميل ${res.count} منتجاً في ملف XLSX على ${res.sheets} ورقة: ورقة «كل المنتجات» أولاً ثم ورقة لكل تصنيف بالترتيب (التخييم و التنزه أخيراً). الأعمدة: اسم المنتج، الوصف، السعر، روابط صور المنتج، رابط المنتج، التصنيف. عند إعادة استيراد الملف اختر «سعر البيع النهائي مباشرة» حتى لا يُضاف الهامش مرة أخرى.`);
+    } catch (e: any) {
+      setError(e.message || 'تعذر تصدير المنتجات.');
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
   return (
     <AdminShell>
-      <div className="mb-6">
-        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900">استيراد منتجات من ملف XLSX</h1>
-        <p className="text-sm text-slate-600 mt-1">
-          ارفع ملفاً حصلت عليه من المورد يدوياً؛ لا يوجد أي اتصال أو تكامل أو جلب تلقائي من أي موقع خارجي.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900">استيراد وتصدير منتجات XLSX</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            ارفع ملفاً حصلت عليه من المورد يدوياً، أو حمّل منتجاتك الحالية؛ لا يوجد أي اتصال أو تكامل أو جلب تلقائي من أي موقع خارجي.
+          </p>
+        </div>
+        <button className="btn btn-primary gap-2 shrink-0" disabled={exportBusy} onClick={() => void exportXlsx()}>
+          <Download className="size-4" /> {exportBusy ? 'جارٍ التجهيز...' : 'تحميل المنتجات XLSX حسب التصنيف'}
+        </button>
       </div>
+      {exportNotice && <div className="card mb-4 border-green-200 bg-green-50 p-4 text-sm text-green-800"><CheckCircle2 className="size-4 inline ml-1" />{exportNotice}</div>}
 
       <div className="card mb-6 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-teal-200 bg-teal-50/50">
         <div>
